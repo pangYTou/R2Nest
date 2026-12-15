@@ -1,5 +1,7 @@
 # Workspace experience redesign
 
+[English](experience-redesign.md) | [中文](experience-redesign.zh-CN.md)
+
 The Web drive and browser extension use neutral light/graphite surfaces with orange action accents. The Web drive uses a desktop sidebar at 1024px and above, a navigation drawer below that width, and the existing bottom actions below 600px. The extension keeps its own sidebar; the embedded drive uses compact section controls instead of adding another sidebar.
 
 ## Folder quick access

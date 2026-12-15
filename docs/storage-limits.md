@@ -1,5 +1,7 @@
 # Storage limits
 
+[English](storage-limits.md) | [中文](storage-limits.zh-CN.md)
+
 Open **Settings → Storage capacity** to see stored bytes and upload reservations, set a maximum capacity in decimal GB (1 GB = 1,000,000,000 bytes), or leave the limit blank for unlimited storage. At 90% usage the card shows a warning. Refresh updates the counters; Recount scans existing objects again.
 
 The limit is enforced on the server for writes through Davflare: WebDAV and the web file manager, Open API/CLI, MCP, image uploads, collection links, copies, backups and site publishing. A write that would increase usage beyond the limit fails with HTTP 507 (MCP reports a tool error). Reads, permanent deletion and shrinking overwrites remain available. Lowering the limit below current usage does not delete files.

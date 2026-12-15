@@ -1,5 +1,7 @@
 # MCP one-click export examples
 
+[English](README.md) | [中文](README.zh-CN.md)
+
 Repo-only samples for the Settings → **Connect Claude / Cursor MCP** card. Replace `https://drive.example.com` with your Davflare origin. **Never** put a live `fd_…` key in these files.
 
 | File | Client | Where it goes |

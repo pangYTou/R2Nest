@@ -1,5 +1,7 @@
 # Scheduled backup examples (davflare-cli sync)
 
+[English](README.md) | [中文](README.zh-CN.md)
+
 Repo-only samples for Settings → **Scheduled backup**. Reuses `davflare sync push|pull` and the Open API — **no new MCP tools**.
 
 | File | Purpose |

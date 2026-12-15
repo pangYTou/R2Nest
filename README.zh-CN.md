@@ -1,7 +1,5 @@
 # Davflare
 
-[English](README.md) | [中文](README.zh-CN.md)
-
 [![Deploy to Cloudflare Pages](https://img.shields.io/badge/Deploy%20to%20Cloudflare-Pages-F38020?logo=cloudflare&logoColor=white)](https://dash.cloudflare.com/?to=/:account/workers-and-pages/create) · [部署说明](docs/deploy.zh-CN.md)
 
 [![WebDAV litmus](https://img.shields.io/github/actions/workflow/status/fanchenggang/Davflare/ci.yml?branch=main&label=WebDAV%20litmus)](https://github.com/fanchenggang/Davflare/actions/workflows/ci.yml)
@@ -32,7 +30,7 @@
 
 - 网页端分片上传、文件夹、搜索、拖放，以及图片 / 视频 / PDF 缩略图
 - 分享链接（限时或永久）、提取码；文件夹支持逐级浏览、单文件大屏预览和整包 ZIP 下载，图片/音视频/PDF 预览及 `text/plain` 等宽预览 + 一键复制
-- 设置页可配置存储容量上限，显示已用与上传预留容量；后端统一限制 WebDAV、API、MCP、图床、收集上传和站点写入。[计量范围、部署与恢复说明](docs/storage-limits.md)。容量限制不等于账单费用上限。
+- 设置页可配置存储容量上限，显示已用与上传预留容量；后端统一限制 WebDAV、API、MCP、图床、收集上传和站点写入。[计量范围、部署与恢复说明](docs/storage-limits.zh-CN.md)。容量限制不等于账单费用上限。
 - **文本快传 Paste**：顶栏一键粘贴文本 → `.txt` + 现有分享（过期/提取码），可当自建 Pastebin
 - **粘贴截图上图床**：文件管理器 / 图床页 / 设置页 Ctrl/Cmd+V → 走现有 `POST /api/images`，toast 一键复制 `https://<SITES_HOST>/i/{id}`
 - **播客 / RSS**：选中音视频文件夹发布到 `sites/{slug}/`，生成 `feed.xml` + 列表播放页，播客客户端可订阅
@@ -200,6 +198,9 @@
 | Chrome 扩展（安装 + 书签） | [extension/README.zh-CN.md](extension/README.zh-CN.md) |
 | 书签可移植性 | [docs/bookmarks-portability.zh-CN.md](docs/bookmarks-portability.zh-CN.md) |
 | 测试 | [TESTING.md](TESTING.md) · [TEST_CASES.md](TEST_CASES.md) |
+| 存储容量限制与账本恢复 | [docs/storage-limits.zh-CN.md](docs/storage-limits.zh-CN.md) |
+| 备份、图床与 MCP 示例 | [backup-cron](agents/examples/backup-cron/README.zh-CN.md) · [image-host-export](agents/examples/image-host-export/README.zh-CN.md) · [mcp-export](agents/examples/mcp-export/README.zh-CN.md) |
+| 工作区体验改版 | [docs/experience-redesign.zh-CN.md](docs/experience-redesign.zh-CN.md) |
 
 ## 致谢
 

@@ -1,12 +1,14 @@
 # Image host client export examples
 
+[English](README.md) | [中文](README.zh-CN.md)
+
 Samples for Settings → **Image host clients (PicGo / ShareX / Typora)**. Replace `https://drive.example.com` with your Davflare **drive** origin and `YOUR_API_KEY` with a real `fd_…` key. **Never** commit a live key.
 
 | File | Client | Notes |
 | --- | --- | --- |
 | [`davflare.sxcu`](./davflare.sxcu) | ShareX | Double-click to import after editing the key |
 | [`typora-upload.sh`](./typora-upload.sh) | Typora | Custom Command script; or use the one-line curl from Settings |
-| [`../../picgo-plugin-davflare/`](../../picgo-plugin-davflare/) | PicGo / PicList | Local install or npm (owner publishes) |
+| [`../../../picgo-plugin-davflare/`](../../../picgo-plugin-davflare/) | PicGo / PicList | Local install or npm (owner publishes) |
 
 ## 10-minute checklist
 
