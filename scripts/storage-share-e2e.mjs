@@ -3,7 +3,7 @@ import { unzipSync } from "fflate";
 
 const base = process.env.BASE || "http://127.0.0.1:8799";
 assert.ok(["localhost", "127.0.0.1"].includes(new URL(base).hostname), "Use an isolated local R2 bucket");
-const authorization = `Basic ${Buffer.from(`${process.env.WEBDAV_USER || "admin"}:${process.env.WEBDAV_PASS || "davflare-local-test"}`).toString("base64")}`;
+const authorization = `Basic ${Buffer.from(`${process.env.WEBDAV_USER || "admin"}:${process.env.WEBDAV_PASS || "123456"}`).toString("base64")}`;
 const prefix = `quota-e2e-${Date.now()}`;
 const createdShares = [];
 let apiKey;
