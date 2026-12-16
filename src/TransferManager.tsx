@@ -213,15 +213,25 @@ function TransferManager({
                       </Typography>
                     </Stack>
                     <Typography variant="caption" color="text.secondary">
-                      {task.total > 0
-                        ? `${humanReadableSize(task.loaded)} / ${humanReadableSize(task.total)}`
-                        : translate("downloadedSoFar", {
-                            size: humanReadableSize(task.loaded),
-                          })}
-                      {speed ? ` · ${speed}` : ""}
-                      {taskEtaText(task)}
-                      {" · "}
-                      {statusLabel(task)}
+                      {task.isDirectory ? (
+                        <>
+                          {translate("folderLabel")}
+                          {" · "}
+                          {statusLabel(task)}
+                        </>
+                      ) : (
+                        <>
+                          {task.total > 0
+                            ? `${humanReadableSize(task.loaded)} / ${humanReadableSize(task.total)}`
+                            : translate("downloadedSoFar", {
+                                size: humanReadableSize(task.loaded),
+                              })}
+                          {speed ? ` · ${speed}` : ""}
+                          {taskEtaText(task)}
+                          {" · "}
+                          {statusLabel(task)}
+                        </>
+                      )}
                     </Typography>
                     <LinearProgress
                       variant={

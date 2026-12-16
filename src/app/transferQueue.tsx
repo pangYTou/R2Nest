@@ -12,6 +12,7 @@ import { translate } from "./strings";
 import { processTransferTask, registerDownloadDispatcher } from "./transfer";
 import { processDownloadTask } from "./downloadTransfer";
 import { DownloadRequest, TransferTask } from "./types";
+import { isUploadDirectory } from "./utils";
 
 const CONCURRENCY = 2;
 const AUTO_RETRY_MAX = 1;
@@ -111,17 +112,36 @@ export function TransferQueueProvider({
   };
 
   const enqueue = (...requests: EnqueueRequest[]) => {
-    const newTasks: TransferTask[] = requests.map(({ basedir, file }) => ({
-      id: createId(),
-      type: "upload",
-      status: "pending",
-      file,
-      name: file.name,
-      basedir,
-      remoteKey: basedir + (file.webkitRelativePath || file.name),
-      loaded: 0,
-      total: file.size,
-    }));
+    const uploadBatchId = createId();
+    const newTasks: TransferTask[] = requests.map(({ basedir, file }) => {
+      const isDirectory = isUploadDirectory(file);
+      const relativePath =
+        file.webkitRelativePath || `${file.name}${isDirectory ? "/" : ""}`;
+      const relativeParts = relativePath.split("/").filter(Boolean);
+      const uploadFolder =
+        isDirectory || relativeParts.length > 1
+          ? relativeParts[0]
+          : undefined;
+      const remoteKey =
+        basedir +
+        (isDirectory && !relativePath.endsWith("/")
+          ? `${relativePath}/`
+          : relativePath);
+      return {
+        id: createId(),
+        type: "upload",
+        status: "pending",
+        file,
+        name: file.name,
+        basedir,
+        remoteKey,
+        isDirectory,
+        uploadBatchId,
+        uploadFolder,
+        loaded: 0,
+        total: isDirectory ? 0 : file.size,
+      };
+    });
     commitTasks((tasks) => [...tasks, ...newTasks]);
   };
 

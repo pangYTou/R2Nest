@@ -35,6 +35,7 @@ import {
 import { useHashRoute } from "./app/route";
 import { MOTION, Z_INDEX, createAppTheme } from "./app/theme";
 import { TransferQueueProvider, useTransferQueue } from "./app/transferQueue";
+import type { TransferTask } from "./app/types";
 
 export interface SnackbarMessage {
   key: number;
@@ -53,6 +54,24 @@ export function enqueueSnack(
     return [...queue, next];
   }
   return [next, ...queue.filter((s) => s.severity === "error")];
+}
+
+/** 一份上传文件属于哪个顶层文件夹；普通单文件上传返回 undefined。 */
+function uploadFolderName(task: TransferTask) {
+  if (task.type !== "upload") return undefined;
+  if (task.uploadFolder) return task.uploadFolder;
+  const relative = task.remoteKey.startsWith(task.basedir)
+    ? task.remoteKey.slice(task.basedir.length)
+    : task.remoteKey;
+  const parts = relative.split("/").filter(Boolean);
+  return task.isDirectory || relative.endsWith("/") || parts.length > 1
+    ? parts[0]
+    : undefined;
+}
+
+/** 同一次选择/拖拽里的同一顶层文件夹合并为一组。 */
+function uploadFolderGroupKey(task: TransferTask, folder: string) {
+  return `${task.uploadBatchId ?? task.basedir}\u0000${task.basedir}\u0000${folder}`;
 }
 
 const DEFAULT_SNACK_MS = 5000;
@@ -111,6 +130,7 @@ function AppContent({
   });
   const searchInputRef = useRef<HTMLInputElement>(null);
   const notified = useRef(new Set<string>());
+  const notifiedFolders = useRef(new Set<string>());
   const shownSnackKeyRef = useRef<number | null>(null);
 
   const pushSnack = useCallback((snack: Omit<SnackbarMessage, "key">) => {
@@ -132,10 +152,34 @@ function AppContent({
   }, [snackOpen, snackQueue]);
 
   useEffect(() => {
+    const folderGroups = new Map<string, { name: string; tasks: TransferTask[] }>();
+    const folderTaskIds = new Set<string>();
+    transferQueue.forEach((task) => {
+      const folder = uploadFolderName(task);
+      if (!folder) return;
+      folderTaskIds.add(task.id);
+      const key = uploadFolderGroupKey(task, folder);
+      const group = folderGroups.get(key) ?? { name: folder, tasks: [] };
+      group.tasks.push(task);
+      folderGroups.set(key, group);
+    });
+
+    // 文件夹整体完成时只提示一次文件夹名，不逐个提示里面的文件。
+    folderGroups.forEach((group, key) => {
+      if (notifiedFolders.current.has(key)) return;
+      if (!group.tasks.every((task) => task.status === "completed")) return;
+      notifiedFolders.current.add(key);
+      pushSnack({
+        message: translate("uploadedFolderToast", { name: group.name }),
+        severity: "success",
+      });
+    });
+
     transferQueue.forEach((task) => {
       if (notified.current.has(task.id)) return;
       if (task.status === "completed") {
         notified.current.add(task.id);
+        if (folderTaskIds.has(task.id)) return;
         pushSnack({
           message: translate("uploadedToast", { name: task.name }),
           severity: "success",

@@ -4,7 +4,7 @@ import pLimit from "p-limit";
 
 import { authFetch, basicAuthHeader } from "./auth";
 import { TransferTask, UploadPart } from "./types";
-import { encodeKey } from "./utils";
+import { encodeKey, makeUploadDirectory } from "./utils";
 import { translate } from "./strings";
 
 export const WEBDAV_ENDPOINT = "/webdav/";
@@ -135,52 +135,103 @@ export async function ensureParentDirs(remoteKey: string) {
   }
 }
 
-// Collects files from a drop event. Browsers that keep folder structure
-// (Chrome) populate dataTransfer.files with webkitRelativePath already set.
-// Others expose the folder as an entry, which we walk to rebuild the path.
+/**
+ * 创建目录本身及其父级。空目录上传走这里，和 ensureParentDirs 的区别是：
+ * 目录创建失败会抛错，避免空文件夹被静默标记为上传成功。
+ */
+export async function ensureDirectory(remoteKey: string) {
+  const normalized = remoteKey.replace(/\/+$/, "");
+  if (!normalized) return;
+  const segments = normalized.split("/").filter(Boolean);
+  let current = "";
+  for (const segment of segments) {
+    current = current ? `${current}/${segment}` : segment;
+    if (ensuredDirs.has(current)) continue;
+    const response = await authFetch(
+      `${WEBDAV_ENDPOINT}${encodeKey(current)}`,
+      { method: "MKCOL" }
+    );
+    // 已存在的目录会返回 405，视为创建成功；其它失败必须让任务失败。
+    if (!response.ok && response.status !== 405) {
+      throw new Error(
+        (await response.text()) || translate("createFolderFailed")
+      );
+    }
+    ensuredDirs.add(current);
+  }
+}
+
+function annotateUploadFile(file: File, relativePath: string) {
+  if (!relativePath) return;
+  try {
+    Object.defineProperty(file, "webkitRelativePath", {
+      value: relativePath,
+      configurable: true,
+    });
+  } catch {
+    // ignore
+  }
+}
+
+// Collects files from a drop event. A dropped directory must be walked through
+// items[].webkitGetAsEntry(); Chromium also exposes the directory itself in
+// dataTransfer.files as an unreadable 0-byte placeholder, so the old files-first
+// shortcut uploaded the folder name as a file and failed.
 export async function collectFilesFromDataTransfer(
   dt: DataTransfer
 ): Promise<File[]> {
   const files = Array.from(dt.files || []);
-  if (files.length > 0) return files;
-
   const items = Array.from(dt.items || []);
-  if (items.length === 0) return files;
+  // Snapshot entries synchronously: DataTransfer is only available during the
+  // drop event, and awaiting an earlier entry may clear the rest.
+  const entries = items
+    .map((item) => item.webkitGetAsEntry?.())
+    .filter(Boolean) as any[];
 
-  type AnyEntry = any;
+  // Plain file drops keep the original file list. Chromium also puts a 0-byte
+  // directory placeholder in files when a folder is dropped, so any directory
+  // entry forces us through the entry walker instead.
+  if (
+    entries.length === 0 ||
+    (files.length > 0 && !entries.some((entry) => entry.isDirectory))
+  ) {
+    return files;
+  }
+
   const result: File[] = [];
-  const walk = async (entry: AnyEntry, path: string) => {
+  const walk = async (entry: any, path: string): Promise<boolean> => {
+    const relativePath = `${path}${entry.name}`;
     if (entry.isFile) {
       const file: File = await new Promise((resolve, reject) =>
         entry.file(resolve, reject)
       );
-      try {
-        Object.defineProperty(file, "webkitRelativePath", {
-          value: `${path}${entry.name}`,
-          configurable: true,
-        });
-      } catch {
-        // ignore
-      }
+      annotateUploadFile(file, relativePath);
       result.push(file);
-    } else if (entry.isDirectory) {
+      return true;
+    }
+    if (entry.isDirectory) {
+      const dirPath = `${relativePath}/`;
       const reader = entry.createReader();
-      const readAll = async (): Promise<AnyEntry[]> => {
-        const batch: AnyEntry[] = await new Promise((resolve, reject) =>
+      const readAll = async (): Promise<any[]> => {
+        const batch: any[] = await new Promise((resolve, reject) =>
           reader.readEntries(resolve, reject)
         );
         if (batch.length === 0) return [];
         return [...batch, ...(await readAll())];
       };
+      let hasFiles = false;
       for (const child of await readAll()) {
-        await walk(child, `${path}${entry.name}/`);
+        hasFiles = (await walk(child, dirPath)) || hasFiles;
       }
+      // 没有文件的目录（含只有空子目录的目录）显式入队，由上传流程 MKCOL。
+      if (!hasFiles) result.push(makeUploadDirectory(dirPath));
+      return hasFiles;
     }
+    return false;
   };
 
-  for (const item of items) {
-    const entry = item.webkitGetAsEntry?.();
-    if (entry) await walk(entry, "");
+  for (const entry of entries) {
+    await walk(entry, "");
   }
   return result;
 }
@@ -192,27 +243,33 @@ export async function selectDirectoryFiles(): Promise<File[]> {
     try {
       const rootHandle = await picker();
       const files: File[] = [];
+      // showDirectoryPicker 返回的是所选的目录本身；路径里必须带上根目录名，
+      // 否则上传结果只会出现里面的内容（与 webkitdirectory 的行为也不一致）。
+      const rootName =
+        typeof rootHandle?.name === "string" ? rootHandle.name : "";
+      const rootPath = rootName ? `${rootName}/` : "";
 
-      const walk = async (handle: any, path: string) => {
+      const walk = async (handle: any, path: string): Promise<boolean> => {
+        let hasFiles = false;
         for await (const entry of handle.values()) {
           if (entry.kind === "file") {
             const file: File = await entry.getFile();
-            try {
-              Object.defineProperty(file, "webkitRelativePath", {
-                value: `${path}${entry.name}`,
-                configurable: true,
-              });
-            } catch {
-              // ignore
-            }
+            annotateUploadFile(file, `${path}${entry.name}`);
             files.push(file);
+            hasFiles = true;
           } else if (entry.kind === "directory") {
-            await walk(entry, `${path}${entry.name}/`);
+            const childHasFiles = await walk(
+              entry,
+              `${path}${entry.name}/`
+            );
+            hasFiles = hasFiles || childHasFiles;
           }
         }
+        if (!hasFiles && path) files.push(makeUploadDirectory(path));
+        return hasFiles;
       };
 
-      await walk(rootHandle, "");
+      await walk(rootHandle, rootPath);
       return files;
     } catch (error) {
       if ((error as any)?.name === "AbortError") return [];
@@ -450,8 +507,13 @@ export async function processTransferTask({
   signal?: AbortSignal;
 }) {
   const { remoteKey, file } = task;
-  if (task.type !== "upload" || !file) throw new Error("Invalid task");
+  if (task.type !== "upload") throw new Error("Invalid task");
   if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
+  if (task.isDirectory || remoteKey.endsWith("/")) {
+    await ensureDirectory(remoteKey);
+    return new Response(null, { status: 201 });
+  }
+  if (!file) throw new Error("Invalid task");
   let thumbnailDigest = null;
 
   await ensureParentDirs(remoteKey);

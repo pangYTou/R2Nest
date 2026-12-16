@@ -126,14 +126,80 @@ export function uniqueName(name: string, taken: Set<string>) {
   return `${stem} (${index})${ext}`;
 }
 
+type UploadDirectoryFile = File & { isUploadDirectory?: boolean };
+
+/**
+ * 目录在浏览器里没有对应的 File 对象。上传链路用一个 0 字节的占位 File
+ * 表示目录：webkitRelativePath 以 "/" 结尾，并带 isUploadDirectory 标记。
+ * 这样文件夹选择器、拖拽和上传队列可以共用同一套 File[] 数据。
+ */
+export function isUploadDirectory(file: File) {
+  return (
+    Boolean((file as UploadDirectoryFile).isUploadDirectory) ||
+    (file.webkitRelativePath || "").endsWith("/")
+  );
+}
+
+export function makeUploadDirectory(relativePath: string) {
+  const normalized = relativePath.replace(/^\/+|\/+$/g, "");
+  const name = normalized.split("/").filter(Boolean).pop() || "folder";
+  const file = new File([], name);
+  if (normalized) {
+    Object.defineProperty(file, "webkitRelativePath", {
+      value: `${normalized}/`,
+      configurable: true,
+    });
+  }
+  Object.defineProperty(file, "isUploadDirectory", {
+    value: true,
+    configurable: true,
+  });
+  return file;
+}
+
+function recreateUploadFile(
+  file: File,
+  name: string,
+  relativePath: string,
+  directory: boolean
+) {
+  const next = directory
+    ? new File([], name)
+    : new File([file], name, {
+        type: file.type,
+        lastModified: file.lastModified,
+      });
+  if (relativePath) {
+    try {
+      Object.defineProperty(next, "webkitRelativePath", {
+        value: relativePath,
+        configurable: true,
+      });
+    } catch {
+      // ignore
+    }
+  }
+  if (directory) {
+    Object.defineProperty(next, "isUploadDirectory", {
+      value: true,
+      configurable: true,
+    });
+  }
+  return next;
+}
+
 /** Rename dropped/picked files so they do not overwrite existing names. */
 export function uniquifyUploadFiles(files: File[], taken: Iterable<string>): File[] {
   const used = new Set(taken);
   const topMap = new Map<string, string>();
   return files.map((file) => {
-    const rel = file.webkitRelativePath || "";
+    const directory = isUploadDirectory(file);
+    const rel = file.webkitRelativePath || (directory ? `${file.name}/` : "");
     const parts = rel.split("/").filter(Boolean);
-    if (parts.length > 1) {
+
+    // 目录以及目录内的文件：顶层目录名统一映射，保留整棵目录树。
+    if (directory || parts.length > 1) {
+      if (parts.length === 0) return file;
       const top = parts[0];
       let mapped = topMap.get(top);
       if (!mapped) {
@@ -141,22 +207,17 @@ export function uniquifyUploadFiles(files: File[], taken: Iterable<string>): Fil
         topMap.set(top, mapped);
         used.add(mapped);
       }
-      const newRel = [mapped, ...parts.slice(1)].join("/");
+      const newParts = [mapped, ...parts.slice(1)];
+      const newRel = `${newParts.join("/")}${directory ? "/" : ""}`;
       if (newRel === rel) return file;
-      const next = new File([file], parts[parts.length - 1], {
-        type: file.type,
-        lastModified: file.lastModified,
-      });
-      try {
-        Object.defineProperty(next, "webkitRelativePath", {
-          value: newRel,
-          configurable: true,
-        });
-      } catch {
-        // ignore
-      }
-      return next;
+      return recreateUploadFile(
+        file,
+        newParts[newParts.length - 1],
+        newRel,
+        directory
+      );
     }
+
     const unique = uniqueName(file.name, used);
     used.add(unique);
     if (unique === file.name) return file;

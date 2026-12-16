@@ -11,6 +11,7 @@ import {
   selectDirectoryFiles,
 } from "../transfer";
 import { authFetch } from "../auth";
+import { isUploadDirectory, makeUploadDirectory } from "../utils";
 
 import { asAuthFetchMock } from "../testUtils";
 
@@ -175,6 +176,52 @@ describe("collectFilesFromDataTransfer extra", () => {
     expect(files).toHaveLength(1);
     expect(files[0].name).toBe("a.txt");
   });
+
+  test("files 里的 0 字节目录占位会被展开，空子目录也会收集", async () => {
+    const a = new File(["x"], "a.txt");
+    const fileEntry = {
+      isFile: true,
+      isDirectory: false,
+      name: "a.txt",
+      file: (resolve: (f: File) => void) => resolve(a),
+    };
+    const emptyDirEntry = {
+      isFile: false,
+      isDirectory: true,
+      name: "empty",
+      createReader: () => ({
+        readEntries: (resolve: (entries: unknown[]) => void) => resolve([]),
+      }),
+    };
+    const dirEntry = {
+      isFile: false,
+      isDirectory: true,
+      name: "TODO",
+      createReader: () => {
+        let n = 0;
+        return {
+          readEntries: (resolve: (entries: unknown[]) => void) => {
+            if (n === 0) {
+              n += 1;
+              resolve([fileEntry, emptyDirEntry]);
+            } else {
+              resolve([]);
+            }
+          },
+        };
+      },
+    };
+    const dt = {
+      files: [new File([], "TODO")],
+      items: [{ webkitGetAsEntry: () => dirEntry }],
+    } as unknown as DataTransfer;
+
+    const files = await collectFilesFromDataTransfer(dt);
+    expect(files.map((f) => f.name)).toEqual(["a.txt", "empty"]);
+    expect(files[0].webkitRelativePath).toBe("TODO/a.txt");
+    const empty = files.find(isUploadDirectory)!;
+    expect(empty.webkitRelativePath).toBe("TODO/empty/");
+  });
 });
 
 describe("selectDirectoryFiles", () => {
@@ -199,6 +246,32 @@ describe("selectDirectoryFiles", () => {
     expect(files[0].name).toBe("picked.txt");
     (document.createElement as Mock).mockRestore();
     if (origPicker) (window as any).showDirectoryPicker = origPicker;
+  });
+
+  test("保留选择器根目录名，并收集空目录", async () => {
+    (window as any).showDirectoryPicker = async () => ({
+      name: "photos",
+      values: async function* () {
+        yield {
+          kind: "file",
+          name: "a.txt",
+          getFile: async () => new File(["x"], "a.txt"),
+        };
+        yield {
+          kind: "directory",
+          name: "empty",
+          values: async function* () {},
+        };
+      },
+    });
+
+    const files = await selectDirectoryFiles();
+    expect(files.find((f) => f.name === "a.txt")!.webkitRelativePath).toBe(
+      "photos/a.txt"
+    );
+    const empty = files.find(isUploadDirectory)!;
+    expect(empty.webkitRelativePath).toBe("photos/empty/");
+    delete (window as any).showDirectoryPicker;
   });
 });
 
@@ -274,5 +347,29 @@ describe("processTransferTask extra", () => {
         } as any,
       })
     ).rejects.toThrow();
+  });
+
+  test("directory task creates folders with MKCOL and no XHR", async () => {
+    mockAuthFetch.mockOk({}, 201);
+    const res = await processTransferTask({
+      task: {
+        id: "dir-1",
+        type: "upload",
+        status: "in-progress",
+        name: "sub",
+        basedir: "",
+        remoteKey: "folder-task-only/sub/",
+        isDirectory: true,
+        loaded: 0,
+        total: 0,
+        file: makeUploadDirectory("folder-task-only/sub"),
+      } as any,
+    });
+    expect(res.status).toBe(201);
+    expect(mockAuthFetch.mock.calls.map((call) => call[0])).toEqual([
+      "/webdav/folder-task-only",
+      "/webdav/folder-task-only/sub",
+    ]);
+    expect(mockAuthFetch.mock.calls.every((call) => call[1]?.method === "MKCOL")).toBe(true);
   });
 });

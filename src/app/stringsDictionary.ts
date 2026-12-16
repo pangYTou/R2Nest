@@ -237,6 +237,7 @@ const entries: Record<string, DictionaryEntry> = {
   copiedAllToast: { zh: "全文已复制" },
   loggedInAs: { zh: "已登录：{name}" },
   uploadedToast: { zh: "已上传 {name}" },
+  uploadedFolderToast: { zh: "已上传文件夹 {name}" },
   uploadFailedToast: { zh: "上传失败：{name}" },
   pathCopied: { zh: "路径已复制" },
   copyFailed: { zh: "复制失败" },

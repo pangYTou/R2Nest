@@ -39,6 +39,12 @@ export interface TransferTask {
   name: string;
   basedir: string;
   remoteKey: string;
+  /** 空目录上传任务：只执行 MKCOL，不读取/上传文件内容 */
+  isDirectory?: boolean;
+  /** 同一批上传（一次选择/拖拽）的批次 id，用于合并文件夹成功提示 */
+  uploadBatchId?: string;
+  /** 文件夹上传的顶层目录名；普通单文件上传为空 */
+  uploadFolder?: string;
   loaded: number;
   total: number;
   uploadId?: string;

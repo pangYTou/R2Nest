@@ -4,6 +4,7 @@ import {
   copyPaste,
   createFolder,
   davHrefToKey,
+  ensureDirectory,
   ensureParentDirs,
   fetchFolderCounts,
   fetchPath,
@@ -198,6 +199,24 @@ describe("transfer / ensureParentDirs", () => {
   test("MKCOL 失败被忽略", async () => {
     mockAuthFetch.mockRejectedValue(new Error("405"));
     await expect(ensureParentDirs("x/y/file.txt")).resolves.toBeUndefined();
+  });
+});
+
+describe("transfer / ensureDirectory", () => {
+  test("创建目录自身及父级", async () => {
+    mockAuthFetch.mockOk({}, 201);
+    await ensureDirectory("ensure-dir-only/child");
+    expect(mockAuthFetch.mock.calls.map(([url]) => url)).toEqual([
+      "/webdav/ensure-dir-only",
+      "/webdav/ensure-dir-only/child",
+    ]);
+  });
+
+  test("已存在(405)视为成功，其他失败抛错", async () => {
+    mockAuthFetch.mockError(405);
+    await expect(ensureDirectory("ensure-dir-existing/child")).resolves.toBeUndefined();
+    mockAuthFetch.mockError(500, "boom");
+    await expect(ensureDirectory("ensure-dir-failed/child")).rejects.toThrow("boom");
   });
 });
 

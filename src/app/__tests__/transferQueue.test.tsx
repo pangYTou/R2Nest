@@ -8,6 +8,7 @@ import {
   useTransferQueueActions,
   useUploadEnqueue,
 } from "../transferQueue";
+import { makeUploadDirectory } from "../utils";
 
 vi.mock("../transfer", () => ({
   processTransferTask: vi.fn(),
@@ -76,6 +77,45 @@ describe("transferQueue 状态机", () => {
     expect(task.total).toBe(42);
     expect(task.loaded).toBe(0);
     expect(mockProcess).toHaveBeenCalledTimes(1);
+  });
+
+  test("目录占位入队为目录任务，远端路径保留末尾斜杠", async () => {
+    const { result } = renderHook(useQueue, { wrapper: TransferQueueProvider });
+    act(() => {
+      result.current.actions.enqueue({
+        basedir: "docs/",
+        file: makeUploadDirectory("empty-folder"),
+      });
+    });
+    await flushMicrotasks();
+    const [task] = result.current.tasks;
+    expect(task.isDirectory).toBe(true);
+    expect(task.name).toBe("empty-folder");
+    expect(task.remoteKey).toBe("docs/empty-folder/");
+    expect(task.total).toBe(0);
+    expect(task.uploadFolder).toBe("empty-folder");
+  });
+
+  test("同一批文件夹上传共享批次，并按顶层文件夹分组", async () => {
+    const file = new File(["x"], "a.txt");
+    Object.defineProperty(file, "webkitRelativePath", {
+      value: "photos/a.txt",
+      configurable: true,
+    });
+    const empty = makeUploadDirectory("photos/empty");
+    const { result } = renderHook(useQueue, { wrapper: TransferQueueProvider });
+    act(() => {
+      result.current.actions.enqueue(
+        { basedir: "docs/", file },
+        { basedir: "docs/", file: empty }
+      );
+    });
+    await flushMicrotasks();
+    const [fileTask, emptyTask] = result.current.tasks;
+    expect(fileTask.uploadFolder).toBe("photos");
+    expect(emptyTask.uploadFolder).toBe("photos");
+    expect(fileTask.uploadBatchId).toBeTruthy();
+    expect(fileTask.uploadBatchId).toBe(emptyTask.uploadBatchId);
   });
 
   test("并发上限 2：前两个 in-progress，第三个等待；完成一个后补位", async () => {

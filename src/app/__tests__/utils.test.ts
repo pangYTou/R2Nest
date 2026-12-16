@@ -5,6 +5,8 @@ import {
   formatRelativeDateTime,
   humanReadableSize,
   isJunkFileName,
+  isUploadDirectory,
+  makeUploadDirectory,
   uniqueName,
   uniquifyUploadFiles,
 } from "../utils";
@@ -100,6 +102,28 @@ describe("utils / uniquifyUploadFiles", () => {
     const out = uniquifyUploadFiles([f, g], taken);
     expect(out[0].webkitRelativePath).toBe("photos (2)/inner.txt");
     expect(out[1].webkitRelativePath).toBe("photos (2)/second.txt");
+  });
+
+  test("空目录占位保留目录标记，并和目录内文件使用同一重命名", () => {
+    const f = new File(["x"], "inner.txt");
+    Object.defineProperty(f, "webkitRelativePath", { value: "photos/inner.txt" });
+    const empty = makeUploadDirectory("photos/empty");
+    const out = uniquifyUploadFiles([f, empty], new Set(["photos"]));
+    expect(out[0].webkitRelativePath).toBe("photos (2)/inner.txt");
+    const dir = out.find(isUploadDirectory)!;
+    expect(dir.name).toBe("empty");
+    expect(dir.webkitRelativePath).toBe("photos (2)/empty/");
+    expect(isUploadDirectory(dir)).toBe(true);
+  });
+
+  test("根目录空文件夹重名时仍生成带斜杠的新目录名", () => {
+    const [out] = uniquifyUploadFiles(
+      [makeUploadDirectory("photos")],
+      new Set(["photos"])
+    );
+    expect(out.name).toBe("photos (2)");
+    expect(out.webkitRelativePath).toBe("photos (2)/");
+    expect(isUploadDirectory(out)).toBe(true);
   });
 });
 

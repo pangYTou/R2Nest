@@ -167,6 +167,102 @@ describe("App Snackbar 队列", () => {
       screen.getAllByText(translate("uploadedToast", { name: "same.txt" }))
     ).toHaveLength(1);
   });
+
+  const folderTask = (
+    id: string,
+    name: string,
+    status: TransferTask["status"],
+  ): TransferTask => ({
+    id,
+    type: "upload",
+    status,
+    name,
+    basedir: "",
+    remoteKey: `TODO/${name}`,
+    uploadBatchId: "folder-batch",
+    uploadFolder: "TODO",
+    loaded: status === "completed" ? 1 : 0,
+    total: 1,
+  }) as TransferTask;
+
+  test("文件夹整组完成后只提示一次文件夹名，不逐个提示文件", async () => {
+    const { rerender } = render(<App />);
+    await act(async () => {});
+    mockQueueTasks = [
+      folderTask("f1", "a.txt", "completed"),
+      folderTask("f2", "b.txt", "in-progress"),
+    ];
+    await act(async () => {
+      rerender(<App />);
+    });
+    expect(
+      screen.queryByText(translate("uploadedFolderToast", { name: "TODO" }))
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(translate("uploadedToast", { name: "a.txt" }))
+    ).not.toBeInTheDocument();
+
+    mockQueueTasks = [
+      folderTask("f1", "a.txt", "completed"),
+      folderTask("f2", "b.txt", "completed"),
+    ];
+    await act(async () => {
+      rerender(<App />);
+    });
+    await waitFor(() =>
+      expect(
+        screen.getByText(translate("uploadedFolderToast", { name: "TODO" }))
+      ).toBeInTheDocument()
+    );
+    expect(
+      screen.queryByText(translate("uploadedToast", { name: "a.txt" }))
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(translate("uploadedToast", { name: "b.txt" }))
+    ).not.toBeInTheDocument();
+
+    await act(async () => {
+      rerender(<App />);
+    });
+    expect(
+      screen.getAllByText(translate("uploadedFolderToast", { name: "TODO" }))
+    ).toHaveLength(1);
+  });
+
+  test("文件夹内有失败任务时不提示文件夹上传成功", async () => {
+    mockQueueTasks = [
+      folderTask("f1", "a.txt", "completed"),
+      folderTask("f2", "b.txt", "failed"),
+    ];
+    render(<App />);
+    await waitFor(() =>
+      expect(
+        screen.getByText(translate("uploadFailedToast", { name: "b.txt" }))
+      ).toBeInTheDocument()
+    );
+    expect(
+      screen.queryByText(translate("uploadedFolderToast", { name: "TODO" }))
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(translate("uploadedToast", { name: "a.txt" }))
+    ).not.toBeInTheDocument();
+  });
+
+  test("缺少 uploadFolder 元数据时按 remoteKey 推断文件夹", async () => {
+    mockQueueTasks = [
+      { ...completedTask("legacy-1", "a.txt"), remoteKey: "docs/a.txt", uploadBatchId: "legacy" },
+      { ...completedTask("legacy-2", "b.txt"), remoteKey: "docs/b.txt", uploadBatchId: "legacy" },
+    ];
+    render(<App />);
+    await waitFor(() =>
+      expect(
+        screen.getByText(translate("uploadedFolderToast", { name: "docs" }))
+      ).toBeInTheDocument()
+    );
+    expect(
+      screen.queryByText(translate("uploadedToast", { name: "a.txt" }))
+    ).not.toBeInTheDocument();
+  });
 });
 
 describe("App 主题三态", () => {
