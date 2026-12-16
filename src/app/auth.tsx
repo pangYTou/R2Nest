@@ -7,6 +7,8 @@ import React, {
   useState,
 } from "react";
 
+import { notifySessionCleared } from "./sessionEvents";
+
 export interface Credentials {
   username: string;
   password: string;
@@ -66,6 +68,8 @@ export function clearCredentials() {
   current = null;
   persist(null);
   emit();
+  // 退出登录（含 401 自动清理）：取消并清空传输队列、清空剪贴板等。
+  notifySessionCleared();
 }
 
 export function utf8ToBase64(value: string): string {  const bytes = new TextEncoder().encode(value);

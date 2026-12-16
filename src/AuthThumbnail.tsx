@@ -5,28 +5,72 @@ import { alpha, useTheme } from "@mui/material/styles";
 import MimeIcon from "./MimeIcon";
 import { authFetch } from "./app/auth";
 import { loadLazyThumbnail } from "./app/lazyThumbnail";
+import {
+  registerThumbnailMemory,
+} from "./app/thumbnailCache";
+import { subscribeSessionCleared } from "./app/sessionEvents";
 import { FileItem } from "./app/types";
 
 // 缩略图经 /webdav/ 下发，需要 Basic 认证头，普通 <img> 拿不到（私有模式 401）。
 // 这里统一用 authFetch 取 blob，按 digest 缓存 objectURL，失败回退到类型图标。
 const thumbnailUrlCache = new Map<string, Promise<string | null>>();
+const thumbnailObjectUrls = new Set<string>();
+let thumbnailCacheGeneration = 0;
+
+/** 退出登录时清空：作废在途请求、释放 objectURL、让失败的 digest 可以重试。 */
+function clearAuthThumbnailCache() {
+  thumbnailCacheGeneration += 1;
+  thumbnailUrlCache.clear();
+  for (const url of thumbnailObjectUrls) {
+    try {
+      URL.revokeObjectURL(url);
+    } catch {
+      // ignore
+    }
+  }
+  thumbnailObjectUrls.clear();
+}
+
+registerThumbnailMemory(clearAuthThumbnailCache);
+// 主动退出 / 401 清理凭据时立即清掉本层缓存；不依赖 App 是否已挂上
+// thumbnailCache 的清理安装（该安装仍负责懒生成缩略图那一层）。
+subscribeSessionCleared(clearAuthThumbnailCache);
 
 function loadThumbnailUrl(digest: string): Promise<string | null> {
   let cached = thumbnailUrlCache.get(digest);
   if (!cached) {
-    cached = (async () => {
+    const startedIn = thumbnailCacheGeneration;
+    const raw = (async () => {
       try {
         const response = await authFetch(
           `/webdav/_$flaredrive$/thumbnails/${digest}.png`
         );
         if (!response.ok) return null;
         const blob = await response.blob();
-        return URL.createObjectURL(blob);
+        // 请求途中退出登录：不再生成新的 objectURL。
+        if (startedIn !== thumbnailCacheGeneration) return null;
+        const url = URL.createObjectURL(blob);
+        if (startedIn !== thumbnailCacheGeneration) {
+          URL.revokeObjectURL(url);
+          return null;
+        }
+        thumbnailObjectUrls.add(url);
+        return url;
       } catch {
         return null;
       }
     })();
-    thumbnailUrlCache.set(digest, cached);
+    let tracked: Promise<string | null>;
+    tracked = raw.then((url) => {
+      // 失败（404 / 网络错误 / 已退出）不留在缓存里：下次渲染会重新请求，
+      // 而不是在本会话里永远显示类型图标。
+      if (url === null && thumbnailUrlCache.get(digest) === tracked) {
+        thumbnailUrlCache.delete(digest);
+      }
+      return url;
+    });
+    thumbnailUrlCache.set(digest, tracked);
+    cached = tracked;
   }
   return cached;
 }

@@ -95,4 +95,41 @@ describe("MobileNav", () => {
     );
     expect(container.querySelector(".MuiCircularProgress-root")).not.toBeNull();
   });
+
+  test("进度环只统计进行中的上传，历史已完成任务不参与百分比", () => {
+    mockUseTransferQueue.mockReturnValue([
+      {
+        id: "old",
+        type: "upload",
+        status: "completed",
+        name: "old.bin",
+        basedir: "",
+        remoteKey: "old.bin",
+        loaded: 100,
+        total: 100,
+      },
+      {
+        id: "t1",
+        type: "upload",
+        status: "in-progress",
+        name: "a.bin",
+        basedir: "",
+        remoteKey: "a.bin",
+        loaded: 5,
+        total: 10,
+      },
+    ]);
+    const { container } = render(
+      <MobileNav
+        visible
+        onGoFiles={vi.fn()}
+        onUploadFile={vi.fn()}
+        onUploadFolder={vi.fn()}
+        onCreateFolder={vi.fn()}
+      />
+    );
+    const progress = container.querySelector(".MuiCircularProgress-root");
+    expect(progress).not.toBeNull();
+    expect(progress).toHaveAttribute("aria-valuenow", "50");
+  });
 });

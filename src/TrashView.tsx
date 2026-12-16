@@ -20,6 +20,8 @@ import {
 
 import ConfirmDialog from "./ConfirmDialog";
 import EmptyState from "./EmptyState";
+import { invalidateFolderCounts } from "./app/folderCounts";
+import { notifyStorageUsageChanged } from "./app/storageEvents";
 import {
   listTrash,
   permanentDeleteTrash,
@@ -72,6 +74,9 @@ function TrashView({
   const handleRestore = async () => {
     try {
       const results = await restoreTrash(selected);
+      // 恢复到原目录后，这些目录的计数缓存可能已经过期。
+      invalidateFolderCounts();
+      notifyStorageUsageChanged();
       const failed = results.filter((result) => result.status !== "restored");
       if (failed.length) {
         onNotify(
@@ -93,6 +98,7 @@ function TrashView({
   const handlePermanentDelete = async () => {
     try {
       await permanentDeleteTrash(selected);
+      notifyStorageUsageChanged();
       onNotify(translate("permanentDeletedToast"), "success");
     } catch (error) {
       onNotify(errorMessage(error), "error");
@@ -105,6 +111,7 @@ function TrashView({
   const handleEmpty = async () => {
     try {
       await permanentDeleteTrash([], true);
+      notifyStorageUsageChanged();
       onNotify(translate("trashClearedToast"), "success");
     } catch (error) {
       onNotify(errorMessage(error), "error");

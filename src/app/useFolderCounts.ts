@@ -1,30 +1,18 @@
 import { useEffect, useRef, useState } from "react";
 
+import {
+  loadFolderCountCache,
+  saveFolderCountCache,
+  subscribeFolderCountInvalidation,
+} from "./folderCounts";
 import { fetchFolderCounts } from "./transfer";
 import { FileItem } from "./types";
 
-const FOLDER_COUNT_CACHE_KEY = "flaredrive.folderCounts";
 const FOLDER_COUNT_FILL_MAX = 50;
 
-function loadFolderCountCache(): Record<string, number> {
-  try {
-    return JSON.parse(
-      sessionStorage.getItem(FOLDER_COUNT_CACHE_KEY) || "{}"
-    ) as Record<string, number>;
-  } catch {
-    return {};
-  }
-}
-
-function saveFolderCountCache(counts: Record<string, number>) {
-  try {
-    sessionStorage.setItem(FOLDER_COUNT_CACHE_KEY, JSON.stringify(counts));
-  } catch {
-    // 忽略持久化失败
-  }
-}
-
-// 惰性补全可见文件夹的子项计数（缓存到 sessionStorage，重复进入不重复请求）
+// 可见文件夹的子项计数。sessionStorage 里的值只用于首屏占位，每次目录列表更新
+// 都重新请求 /api/counts（stale-while-revalidate）：上传/移动/删除或其他端的
+// 改动之后，旧计数（尤其是空目录时缓存的 0）不会一直贴在卡片上。
 export function useFolderCounts(options: {
   active: boolean;
   visibleFiles: FileItem[];
@@ -33,37 +21,98 @@ export function useFolderCounts(options: {
   const [folderCounts, setFolderCounts] = useState<Record<string, number>>(
     loadFolderCountCache
   );
-  const inFlight = useRef(new Set<string>());
+  // 缓存失效后递增，触发一次重新拉取。
+  const [refreshNonce, setRefreshNonce] = useState(0);
+  // 每个 key 最近一次被采用的请求序号：先发出的旧请求晚到时不能覆盖新结果，
+  // 但它仍然可以补齐其它 key（请求切换时不再整体作废旧请求）。
+  const requestSeqRef = useRef(0);
+  const appliedSeqRef = useRef<Map<string, number>>(new Map());
+  // 缓存失效时记下当时的请求序号：失效前发出的请求不再被采用，
+  // 即使它晚于失效通知才返回。
+  const allFloorSeqRef = useRef(0);
+  const keyFloorSeqRef = useRef<Map<string, number>>(new Map());
+  const mountedRef = useRef(true);
+
+  // 所有计数变化都写回缓存，包括目录列表加载后由 onListingLoaded 写入的条目数。
+  useEffect(() => {
+    saveFolderCountCache(folderCounts);
+  }, [folderCounts]);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  useEffect(
+    () =>
+      subscribeFolderCountInvalidation((keys) => {
+        const floor = requestSeqRef.current;
+        if (keys === null) {
+          allFloorSeqRef.current = floor;
+        } else {
+          for (const key of keys) keyFloorSeqRef.current.set(key, floor);
+        }
+        setFolderCounts((prev) => {
+          if (keys === null) {
+            return Object.keys(prev).length ? {} : prev;
+          }
+          const next = { ...prev };
+          let changed = false;
+          for (const key of keys) {
+            if (Object.prototype.hasOwnProperty.call(next, key)) {
+              delete next[key];
+              changed = true;
+            }
+          }
+          return changed ? next : prev;
+        });
+        setRefreshNonce((nonce) => nonce + 1);
+      }),
+    []
+  );
 
   useEffect(() => {
     if (!active) return;
-    const targets = visibleFiles
-      .filter(
-        (file) =>
-          file.isDir &&
-          folderCounts[file.key] === undefined &&
-          !inFlight.current.has(file.key)
+    const targets = Array.from(
+      new Set(
+        visibleFiles
+          .filter((file) => file.isDir)
+          .map((file) => file.key)
       )
-      .slice(0, FOLDER_COUNT_FILL_MAX);
+    ).slice(0, FOLDER_COUNT_FILL_MAX);
     if (!targets.length) return;
-    for (const target of targets) inFlight.current.add(target.key);
-    let cancelled = false;
-    fetchFolderCounts(targets.map((target) => target.key)).then((counts) => {
-      for (const target of targets) {
-        inFlight.current.delete(target.key);
-      }
-      if (cancelled) return;
-      if (Object.keys(counts).length === 0) return;
+    const seq = ++requestSeqRef.current;
+    fetchFolderCounts(targets).then((counts) => {
+      const entries = Object.entries(counts);
+      if (!mountedRef.current || entries.length === 0) return;
       setFolderCounts((prev) => {
-        const next = { ...prev, ...counts };
-        saveFolderCountCache(next);
-        return next;
+        let next = prev;
+        let changed = false;
+        for (const [key, count] of entries) {
+          if (typeof count !== "number" || !Number.isFinite(count)) continue;
+          // 已失效（或已经采用过更新请求）的 key，旧请求晚到时不覆盖。
+          const floor = Math.max(
+            allFloorSeqRef.current,
+            keyFloorSeqRef.current.get(key) ?? 0
+          );
+          if (seq <= floor) continue;
+          const applied = appliedSeqRef.current.get(key) ?? 0;
+          if (seq < applied) continue;
+          appliedSeqRef.current.set(key, seq);
+          if (next[key] !== count) {
+            if (!changed) {
+              next = { ...prev };
+              changed = true;
+            }
+            next[key] = count;
+          }
+        }
+        return changed ? next : prev;
       });
     });
-    return () => {
-      cancelled = true;
-    };
-  }, [folderCounts, active, visibleFiles]);
+  }, [active, visibleFiles, refreshNonce]);
 
   return { folderCounts, setFolderCounts };
 }

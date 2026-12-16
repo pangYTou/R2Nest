@@ -1,5 +1,10 @@
 import { ClipboardState } from "./clipboard";
+import {
+  invalidateFolderCounts,
+  parentFolderCountKey,
+} from "./folderCounts";
 import { NotifyFn } from "./notify";
+import { notifyStorageUsageChanged } from "./storageEvents";
 import { strings, translate } from "./strings";
 import {
   collectFilesFromDataTransfer,
@@ -53,7 +58,7 @@ export function useFileOperations(deps: FileOperationsDeps) {
     enqueueToDir,
   } = deps;
 
-  const handleRenameSubmit = async (name: string) => {
+  const handleRenameSubmit = async (name: string): Promise<string | void> => {
     if (!renameTarget) return;
     const parent = renameTarget.key.slice(
       0,
@@ -66,13 +71,29 @@ export function useFileOperations(deps: FileOperationsDeps) {
     };
     try {
       await runRename();
+      invalidateFolderCounts([
+        source,
+        target,
+        parentFolderCountKey(source),
+        parentFolderCountKey(target),
+      ]);
       onNotify(translate("renameDone"), "success");
+      setRenameTarget(null);
+      await loadListing();
     } catch (error) {
+      // 服务端因目标已存在返回 412：保留重命名对话框与输入，把冲突文案回传内联展示
+      if (
+        typeof error === "object" &&
+        error !== null &&
+        (error as { code?: unknown }).code === "NAME_EXISTS"
+      ) {
+        await loadListing();
+        return errorMessage(error);
+      }
       onNotify(errorMessage(error), "error", {
         duration: 8000,
         action: { label: strings.retry, onClick: () => runRename().catch(() => {}) },
       });
-    } finally {
       setRenameTarget(null);
       await loadListing();
     }
@@ -86,6 +107,10 @@ export function useFileOperations(deps: FileOperationsDeps) {
     };
     try {
       const result = await runDelete();
+      invalidateFolderCounts(
+        targets.flatMap((key) => [key, parentFolderCountKey(key)])
+      );
+      notifyStorageUsageChanged();
       const trashIds = result.results.map((item) => item.id);
       onNotify(translate("movedToTrashCount", { count: trashIds.length }), "success", {
         duration: 7000,
@@ -95,6 +120,8 @@ export function useFileOperations(deps: FileOperationsDeps) {
               onClick: () => {
                 restoreTrash(trashIds)
                   .then(() => {
+                    invalidateFolderCounts();
+                    notifyStorageUsageChanged();
                     onNotify(translate("undoDeleteDone"), "success");
                   })
                   .catch((error) =>
@@ -129,6 +156,14 @@ export function useFileOperations(deps: FileOperationsDeps) {
     };
     try {
       await runPaste();
+      invalidateFolderCounts([
+        cwd,
+        ...clipboard.keys.flatMap((key) => [
+          key,
+          parentFolderCountKey(key),
+        ]),
+      ]);
+      if (clipboard.mode === "copy") notifyStorageUsageChanged();
       onNotify(translate("pasteDone"), "success");
     } catch (error) {
       onNotify(errorMessage(error), "error", {
@@ -148,6 +183,10 @@ export function useFileOperations(deps: FileOperationsDeps) {
     };
     try {
       await runMove();
+      invalidateFolderCounts([
+        destination,
+        ...keys.flatMap((key) => [key, parentFolderCountKey(key)]),
+      ]);
       setSelectedKeys([]);
       onNotify(translate("moveDone"), "success");
     } catch (error) {
@@ -190,6 +229,10 @@ export function useFileOperations(deps: FileOperationsDeps) {
       };
       try {
         await runMove();
+        invalidateFolderCounts([
+          destination,
+          ...keys.flatMap((key) => [key, parentFolderCountKey(key)]),
+        ]);
         setSelectedKeys([]);
         await loadListing();
       } catch (error) {

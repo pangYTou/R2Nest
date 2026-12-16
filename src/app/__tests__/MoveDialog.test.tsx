@@ -1,5 +1,5 @@
 import { vi, type Mock } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 import MoveDialog from "../../MoveDialog";
 import { fetchPath } from "../transfer";
@@ -85,5 +85,114 @@ describe("MoveDialog", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: strings.moveHere }));
     expect(onMove).toHaveBeenCalledWith("");
+  });
+
+  test("源文件夹自身不能进入，避免把文件夹移进它自己", async () => {
+    mockFetchPath.mockResolvedValue([
+      folderItem("docs", "docs"),
+      folderItem("other", "other"),
+    ]);
+    render(
+      <MoveDialog
+        open
+        sourceKeys={["docs"]}
+        onClose={vi.fn()}
+        onMove={vi.fn()}
+        onError={vi.fn()}
+      />
+    );
+    await screen.findByText("other");
+    fireEvent.click(screen.getByText("docs"));
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(mockFetchPath).not.toHaveBeenCalledWith("docs/");
+    expect(mockFetchPath).toHaveBeenCalledTimes(1);
+  });
+
+  test("源文件夹的子孙目录不能进入", async () => {
+    mockFetchPath.mockResolvedValueOnce([folderItem("docs", "docs")]);
+    mockFetchPath.mockResolvedValueOnce([folderItem("docs/sub", "sub")]);
+    render(
+      <MoveDialog
+        open
+        sourceKeys={["docs/sub"]}
+        onClose={vi.fn()}
+        onMove={vi.fn()}
+        onError={vi.fn()}
+      />
+    );
+    fireEvent.click(await screen.findByText("docs"));
+    await screen.findByText("sub");
+    // 当前目录 docs/ 仍是源条目的父目录（移动过去等于没动），"移动到这里"禁用。
+    expect(screen.getByRole("button", { name: strings.moveHere })).toBeDisabled();
+    fireEvent.click(screen.getByText("sub"));
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(mockFetchPath).not.toHaveBeenCalledWith("docs/sub/");
+  });
+
+  test("快速切换目录时旧响应不覆盖新目录列表", async () => {
+    let resolveDocs!: (items: unknown[]) => void;
+    mockFetchPath
+      .mockResolvedValueOnce([folderItem("docs", "docs")])
+      .mockImplementationOnce(
+        () => new Promise<unknown[]>((resolve) => (resolveDocs = resolve))
+      )
+      .mockResolvedValueOnce([folderItem("fresh", "fresh")]);
+    render(
+      <MoveDialog
+        open
+        sourceKeys={["z.txt"]}
+        onClose={vi.fn()}
+        onMove={vi.fn()}
+        onError={vi.fn()}
+      />
+    );
+    await screen.findByText("docs");
+    fireEvent.click(screen.getByText("docs"));
+    await waitFor(() => expect(mockFetchPath).toHaveBeenCalledWith("docs/"));
+    fireEvent.click(document.querySelector("nav button")!);
+    await screen.findByText("fresh");
+
+    await act(async () => {
+      resolveDocs([folderItem("docs/stale", "stale")]);
+      await Promise.resolve();
+    });
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(screen.queryByText("stale")).not.toBeInTheDocument();
+    expect(screen.getByText("fresh")).toBeInTheDocument();
+  });
+
+  test("双击移动只提交一次，提交中禁用按钮", async () => {
+    mockFetchPath.mockResolvedValue([folderItem("docs", "docs")]);
+    let resolveMove!: () => void;
+    const onMove = vi.fn(
+      () => new Promise<void>((resolve) => (resolveMove = resolve))
+    );
+    render(
+      <MoveDialog
+        open
+        sourceKeys={["docs/a.txt"]}
+        onClose={vi.fn()}
+        onMove={onMove}
+        onError={vi.fn()}
+      />
+    );
+    await screen.findByText("docs");
+    const button = screen.getByRole("button", { name: strings.moveHere });
+    fireEvent.click(button);
+    fireEvent.click(button);
+    expect(onMove).toHaveBeenCalledTimes(1);
+    expect(button).toBeDisabled();
+
+    await act(async () => {
+      resolveMove();
+      await Promise.resolve();
+    });
+    await waitFor(() => expect(button).not.toBeDisabled());
   });
 });

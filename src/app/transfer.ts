@@ -301,17 +301,35 @@ export async function downloadSelectionArchive(keys: string[], cwd: string) {
   return downloadArchive(keys, archiveNameFor(base), base || undefined);
 }
 
-export async function copyPaste(source: string, target: string, move = false) {
+export async function copyPaste(
+  source: string,
+  target: string,
+  move = false,
+  options?: { overwrite?: boolean }
+) {
   const uploadUrl = `${WEBDAV_ENDPOINT}${encodeKey(source)}`;
   const destinationUrl = new URL(
     `${WEBDAV_ENDPOINT}${encodeKey(target)}`,
     window.location.href
   );
+  const headers: Record<string, string> = {
+    Destination: destinationUrl.href,
+  };
+  // 应用内重命名/移动/粘贴都不允许覆盖已有对象：WebDAV 默认是覆盖，
+  // 目标已存在时必须带 Overwrite: F，由服务端返回 412 拒绝。
+  if (!options?.overwrite) headers.Overwrite = "F";
   const response = await authFetch(uploadUrl, {
     method: move ? "MOVE" : "COPY",
-    headers: { Destination: destinationUrl.href },
+    headers,
   });
   if (!response.ok) {
+    if (response.status === 412) {
+      const error = new Error(translate("nameExists")) as Error & {
+        code?: string;
+      };
+      error.code = "NAME_EXISTS";
+      throw error;
+    }
     throw new Error(move ? translate("moveFailed") : translate("copyFailed2"));
   }
 }

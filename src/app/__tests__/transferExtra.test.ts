@@ -372,4 +372,126 @@ describe("processTransferTask extra", () => {
     ]);
     expect(mockAuthFetch.mock.calls.every((call) => call[1]?.method === "MKCOL")).toBe(true);
   });
+
+  test("new upload batch clears cached parent dirs", async () => {
+    class OkXHR {
+      upload = { onprogress: null as any };
+      status = 201;
+      responseText = "";
+      onload: any;
+      onerror: any;
+      onabort: any;
+      open() {}
+      setRequestHeader() {}
+      getAllResponseHeaders() {
+        return "";
+      }
+      abort() {}
+      send() {
+        this.onload?.();
+      }
+    }
+    (global as any).XMLHttpRequest = OkXHR;
+    mockAuthFetch.mockOk({}, 201);
+    const file = new File(["hello"], "batch.txt", { type: "text/plain" });
+    const makeTask = (id: string, uploadBatchId: string) =>
+      ({
+        id,
+        type: "upload",
+        status: "in-progress",
+        name: "batch.txt",
+        basedir: "",
+        remoteKey: "batch-reset-dir/batch.txt",
+        loaded: 0,
+        total: 5,
+        file,
+        uploadBatchId,
+      }) as any;
+
+    await processTransferTask({ task: makeTask("batch-1", "batch-reset-a") });
+    expect(mockAuthFetch).toHaveBeenCalledTimes(1);
+    expect(mockAuthFetch.mock.calls[0][0]).toBe("/webdav/batch-reset-dir");
+
+    mockAuthFetch.mockClear();
+    await processTransferTask({ task: makeTask("batch-2", "batch-reset-b") });
+    expect(mockAuthFetch).toHaveBeenCalledTimes(1);
+    expect(mockAuthFetch.mock.calls[0][0]).toBe("/webdav/batch-reset-dir");
+  });
+
+  test("409 from a stale parent cache rebuilds dirs and retries the PUT", async () => {
+    class OkXHR {
+      upload = { onprogress: null as any };
+      status = 201;
+      responseText = "";
+      onload: any;
+      onerror: any;
+      onabort: any;
+      open() {}
+      setRequestHeader() {}
+      getAllResponseHeaders() {
+        return "";
+      }
+      abort() {}
+      send() {
+        this.onload?.();
+      }
+    }
+    class ConflictThenOkXHR {
+      static attempts = 0;
+      upload = { onprogress: null as any };
+      status = 201;
+      responseText = "";
+      onload: any;
+      onerror: any;
+      onabort: any;
+      open() {}
+      setRequestHeader() {}
+      getAllResponseHeaders() {
+        return "";
+      }
+      abort() {}
+      send() {
+        ConflictThenOkXHR.attempts += 1;
+        if (ConflictThenOkXHR.attempts === 1) {
+          this.status = 409;
+          this.responseText = "Conflict";
+        } else {
+          this.status = 201;
+          this.responseText = "";
+        }
+        this.onload?.();
+      }
+    }
+    (global as any).XMLHttpRequest = OkXHR;
+    mockAuthFetch.mockOk({}, 201);
+    const file = new File(["hello"], "retry.txt", { type: "text/plain" });
+    const makeTask = (id: string, remoteKey: string) =>
+      ({
+        id,
+        type: "upload",
+        status: "in-progress",
+        name: "retry.txt",
+        basedir: "",
+        remoteKey,
+        loaded: 0,
+        total: 5,
+        file,
+        uploadBatchId: "retry-batch",
+      }) as any;
+
+    await processTransferTask({
+      task: makeTask("retry-1", "retry-dir/a.txt"),
+    });
+    expect(mockAuthFetch).toHaveBeenCalledTimes(1);
+
+    mockAuthFetch.mockClear();
+    (global as any).XMLHttpRequest = ConflictThenOkXHR;
+    const res = await processTransferTask({
+      task: makeTask("retry-2", "retry-dir/b.txt"),
+    });
+    expect(ConflictThenOkXHR.attempts).toBe(2);
+    expect(mockAuthFetch).toHaveBeenCalledTimes(1);
+    expect(mockAuthFetch.mock.calls[0][0]).toBe("/webdav/retry-dir");
+    expect(res.ok).toBe(true);
+  });
 });

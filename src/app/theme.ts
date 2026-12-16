@@ -359,5 +359,3 @@ export function createAppTheme(mode: ThemeMode = "light"): Theme {
     },
   });
 }
-
-export const appTheme = createAppTheme();

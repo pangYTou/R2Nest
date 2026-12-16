@@ -17,30 +17,49 @@ const MAX_COUNT_PATHS = 100;
 
 // 统计目录的直接子项数：objects（含目录标记）+ delimitedPrefixes（虚拟目录），
 // 与 PROPFIND Depth-1 的子项语义一致（不含目录自身），内部前缀排除。
+//
+// R2/S3 在列出目录时，同一子目录可能同时出现为：
+//   - objects 里的目录标记（key 以 "/" 结尾，如 docs/sub/）
+//   - delimitedPrefixes 里的分隔前缀（如 docs/sub/）
+// 两者指同一个子项，必须按子项名去重，否则有 marker 的目录会被算两次。
 async function countDirectChildren(
   bucket: R2Bucket,
   key: string
 ): Promise<number> {
-  let count = 0;
+  const prefix = `${key}/`;
+  const children = new Set<string>();
   let cursor: string | undefined;
   do {
     const listing = await bucket.list({
-      prefix: `${key}/`,
+      prefix,
       delimiter: "/",
       cursor,
     });
     for (const object of listing.objects) {
       if (isInternalKey(object.key)) continue;
-      count += 1;
+      if (!object.key.startsWith(prefix)) continue;
+      const rest = object.key.slice(prefix.length);
+      // 目录自身的 marker（key 恰好是 prefix）不是子项。
+      if (!rest) continue;
+      const slash = rest.indexOf("/");
+      const child = slash === -1 ? rest : rest.slice(0, slash);
+      if (!child) continue;
+      // 子项本身是内部前缀（如 docs/_$flaredrive$/）时排除。
+      if (slash !== -1 && isInternalKey(`${prefix}${child}/`)) continue;
+      children.add(child);
     }
-    for (const prefix of listing.delimitedPrefixes) {
-      if (isInternalKey(prefix)) continue;
-      count += 1;
+    for (const delimited of listing.delimitedPrefixes) {
+      if (isInternalKey(delimited)) continue;
+      const rest = delimited.startsWith(prefix)
+        ? delimited.slice(prefix.length)
+        : delimited;
+      const child = rest.replace(/\/+$/, "");
+      if (child) children.add(child);
     }
     if (!listing.truncated) break;
     cursor = listing.cursor;
   } while (true);
-  return count;
+  return children.size;
 }
 
 /**

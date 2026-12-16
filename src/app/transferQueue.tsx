@@ -9,6 +9,7 @@ import React, {
 } from "react";
 
 import { translate } from "./strings";
+import { subscribeSessionCleared } from "./sessionEvents";
 import { processTransferTask, registerDownloadDispatcher } from "./transfer";
 import { processDownloadTask } from "./downloadTransfer";
 import { DownloadRequest, TransferTask } from "./types";
@@ -110,6 +111,39 @@ export function TransferQueueProvider({
       tasks.map((task) => (task.id === id ? { ...task, ...patch } : task))
     );
   };
+
+  // 退出登录：取消在途请求并清空队列，避免上一个账号的上传在后台继续
+  // （或在新账号下被继续/重试、把文件传到错误的地方）。
+  const resetOnLogout = () => {
+    globalPausedRef.current = false;
+    setGlobalPaused(false);
+    pausedIdsRef.current.clear();
+    autoRetryRef.current.clear();
+    for (const task of tasksRef.current) {
+      if (
+        task.status === "pending" ||
+        task.status === "in-progress" ||
+        task.status === "paused"
+      ) {
+        canceledIdsRef.current.add(task.id);
+      }
+    }
+    for (const controller of controllersRef.current.values()) {
+      try {
+        controller.abort();
+      } catch {
+        // ignore
+      }
+    }
+    controllersRef.current.clear();
+    commitTasks(() => []);
+  };
+
+  useEffect(() => {
+    return subscribeSessionCleared(resetOnLogout);
+    // 只在挂载时订阅一次；resetOnLogout 用到的 ref / setter 都是稳定的。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const enqueue = (...requests: EnqueueRequest[]) => {
     const uploadBatchId = createId();

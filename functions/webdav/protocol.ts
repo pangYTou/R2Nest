@@ -90,8 +90,6 @@ const SUPPORT_METHODS = [
   "UNLOCK",
 ];
 
-const INTERNAL_DELETE_FORWARD_HEADERS = ["If", "Lock-Token"] as const;
-
 async function handleGet({
   bucket,
   path,
@@ -426,16 +424,15 @@ async function handleDelete({
   path: string;
   request: Request;
 }): Promise<Response> {
+  // 根集合 DELETE 会清空整个网盘：网页没有入口，只有手工/第三方 WebDAV 客户端
+  // 才会发。这里直接拒绝，普通路径/目录的 DELETE 能力保持不变。
+  if (path === "") {
+    return new Response("Method Not Allowed", { status: 405 });
+  }
+
   const lockResponse = await assertRecursiveDeletePermission(request, bucket, path);
   if (lockResponse !== null) {
     return lockResponse;
-  }
-
-  if (path === "") {
-    await deleteAll(bucket);
-    // deleteAll 会跳过 internal 子树；全删时把共享缩略图和 marker 一并清掉。
-    await deleteAll(bucket, THUMBNAIL_PREFIX, false);
-    return new Response(null, { status: 204 });
   }
 
   const resource = await bucket.head(path);
@@ -717,6 +714,92 @@ ${propNames.map((propName) => `        ${propName}`).join("\n")}
   });
 }
 
+type SourceEntry = {
+  key: string;
+  object: DavObject;
+};
+
+async function deleteKeysInBatches(
+  bucket: R2Bucket,
+  keys: string[],
+): Promise<void> {
+  for (let start = 0; start < keys.length; start += 1000) {
+    await bucket.delete(keys.slice(start, start + 1000));
+  }
+}
+
+/** 覆盖前记录目标旧对象（仅集合目标需要，用于写入成功后清理被取代项）。 */
+async function snapshotDestination(
+  bucket: R2Bucket,
+  destination: string,
+  destinationHead: R2Object | null,
+): Promise<Map<string, DavObject>> {
+  const previous = new Map<string, DavObject>();
+  if (destinationHead !== null) {
+    previous.set(destination, {
+      ...(destinationHead as unknown as DavObject),
+      isCollection: true,
+    });
+  }
+  for await (const object of listAll(bucket, `${destination}/`, true)) {
+    previous.set(object.key, object);
+  }
+  return previous;
+}
+
+async function removeSupersededDestination(
+  bucket: R2Bucket,
+  previous: Map<string, DavObject>,
+  writtenKeys: Set<string>,
+): Promise<void> {
+  const stale = [...previous.values()].filter(
+    (object) => !writtenKeys.has(object.key),
+  );
+  if (stale.length === 0) return;
+  await deleteKeysInBatches(
+    bucket,
+    stale.map((object) => object.key),
+  );
+  for (const object of stale) {
+    await releaseThumbnailRef(bucket, object.customMetadata?.thumbnail, object.key);
+  }
+}
+
+/** 展开 COPY/MOVE 的源对象；目录按 Depth 决定是否递归。 */
+async function collectSourceEntries(
+  bucket: R2Bucket,
+  path: string,
+  resource: R2Object | DavObject,
+  isDirectory: boolean,
+  depth: string | null,
+  allowDepthZero: boolean,
+): Promise<{ entries: SourceEntry[]; error: Response | null }> {
+  const entries: SourceEntry[] = [
+    {
+      key: path,
+      object: {
+        ...(resource as unknown as DavObject),
+        isCollection: isDirectory,
+      },
+    },
+  ];
+  if (!isDirectory) {
+    return { entries, error: null };
+  }
+  if (depth === "0") {
+    return allowDepthZero
+      ? { entries, error: null }
+      : { entries: [], error: new Response("Bad Request", { status: 400 }) };
+  }
+  if (depth !== null && depth !== "infinity") {
+    return { entries: [], error: new Response("Bad Request", { status: 400 }) };
+  }
+  for await (const object of listAll(bucket, `${path}/`, true)) {
+    entries.push({ key: object.key, object });
+  }
+  return { entries, error: null };
+}
+
 async function handleCopy({
   bucket,
   path,
@@ -744,6 +827,10 @@ async function handleCopy({
   if (isSameOrDescendantPath(path, destination)) {
     return new Response("Bad Request", { status: 400 });
   }
+  // 目标是源的祖先时，覆盖目标会连同源一起删掉，必须直接拒绝。
+  if (isSameOrDescendantPath(destination, path)) {
+    return new Response("Forbidden", { status: 403 });
+  }
 
   const sourceLockResponse = await assertLockPermission(request, bucket, path);
   if (sourceLockResponse !== null) {
@@ -769,41 +856,66 @@ async function handleCopy({
     return new Response("Precondition Failed", { status: 412 });
   }
 
-  let resource: R2Object | DavObject | null = await bucket.head(path);
+  const resourceHead = await bucket.head(path);
   const isDirectory = await isCollectionPath(bucket, path);
-  if (resource === null && !isDirectory) {
+  if (resourceHead === null && !isDirectory) {
     return new Response("Not Found", { status: 404 });
   }
-  if (resource === null) {
-    resource = {
-      key: path,
-      size: 0,
-      uploaded: new Date(),
-      etag: "",
-      httpEtag: "",
-      httpMetadata: { contentType: "application/x-directory" },
-      customMetadata: { resourcetype: "<collection />" },
-    };
+  const resource: R2Object | DavObject = resourceHead ?? {
+    key: path,
+    size: 0,
+    uploaded: new Date(),
+    etag: "",
+    httpEtag: "",
+    httpMetadata: { contentType: "application/x-directory" },
+    customMetadata: { resourcetype: "<collection />" },
+  };
+
+  // 覆盖既有集合会移除其被新内容取代的子对象：先确认这些对象没有被锁住。
+  if (destinationExists && destinationIsCollection) {
+    const recursiveLockResponse = await assertRecursiveDeletePermission(
+      request,
+      bucket,
+      destination,
+    );
+    if (recursiveLockResponse !== null) {
+      return recursiveLockResponse;
+    }
   }
-  // COPY 默认覆盖（Overwrite:T）：若目标是目录（含虚拟目录），先清掉目标子树，
-  // 避免“同名文件 + 子对象并存”的脏状态。源已确认存在后再删目标。
-  if (!dontOverwrite && destinationIsCollection) {
-    const deleteResponse = await deleteDestination(bucket, destination, request);
-    if (!deleteResponse.ok) return deleteResponse;
+
+  // 先记录旧目标，等新内容全部写入成功后再清理被取代的对象；不能先删目标，
+  // 否则源读取/写入中途失败会把目标数据一起丢掉。
+  const previousDestination = destinationIsCollection
+    ? await snapshotDestination(bucket, destination, destinationHead)
+    : new Map<string, DavObject>();
+  const { entries, error } = await collectSourceEntries(
+    bucket,
+    path,
+    resource,
+    isDirectory,
+    request.headers.get("Depth"),
+    true,
+  );
+  if (error !== null) {
+    return error;
   }
-  const putObject = async (sourceKey: string, targetKey: string) => {
+
+  const writtenKeys = new Set<string>();
+  const copyObject = async (sourceKey: string, targetKey: string): Promise<void> => {
     const source = await bucket.get(sourceKey);
+    const previous = await bucket.head(targetKey);
+    const previousThumbnail = previous?.customMetadata?.thumbnail;
     if (source === null) {
       await bucket.put(targetKey, new Uint8Array(), {
         httpMetadata: { contentType: "application/x-directory" },
         customMetadata: { resourcetype: "<collection />" },
       });
+      if (previousThumbnail !== undefined) {
+        await releaseThumbnailRef(bucket, previousThumbnail, targetKey);
+      }
+      writtenKeys.add(targetKey);
       return;
     }
-    // 覆盖同名文件时目标旧缩略图引用需要释放（目录目标已由 deleteDestination 清理，
-    // 这里兜底处理文件对文件的直接覆盖）。
-    const previous = await bucket.head(targetKey);
-    const previousThumbnail = previous?.customMetadata?.thumbnail;
     const digest = source.customMetadata?.thumbnail;
     await addThumbnailRef(bucket, digest, targetKey);
     await bucket.put(targetKey, source.body, {
@@ -813,59 +925,26 @@ async function handleCopy({
     if (previousThumbnail !== digest) {
       await releaseThumbnailRef(bucket, previousThumbnail, targetKey);
     }
+    writtenKeys.add(targetKey);
   };
 
-  if (isDirectory) {
-    const depth = request.headers.get("Depth") ?? "infinity";
-    switch (depth) {
-      case "0": {
-        await putObject(path, destination);
-        break;
-      }
-      case "infinity": {
-        const prefix = `${path}/`;
-        const promises = [putObject(path, destination)];
-        for await (const object of listAll(bucket, prefix, true)) {
-          const target = `${destination}/${object.key.slice(prefix.length)}`;
-          promises.push(putObject(object.key, target.replace(/\/$/, "")));
-        }
-        await Promise.all(promises);
-        break;
-      }
-      default:
-        return new Response("Bad Request", { status: 400 });
-    }
-  } else {
-    await putObject(path, destination);
-  }
+  const sourcePrefix = `${path}/`;
+  await Promise.all(
+    entries.map((entry) =>
+      copyObject(
+        entry.key,
+        entry.key === path
+          ? destination
+          : `${destination}/${entry.key.slice(sourcePrefix.length)}`,
+      ),
+    ),
+  );
+
+  await removeSupersededDestination(bucket, previousDestination, writtenKeys);
 
   return destinationExists
     ? new Response(null, { status: 204 })
     : createdResponse(destination, isDirectory);
-}
-
-async function deleteDestination(
-  bucket: R2Bucket,
-  path: string,
-  sourceRequest: Request,
-): Promise<Response> {
-  const headers = new Headers();
-  for (const headerName of INTERNAL_DELETE_FORWARD_HEADERS) {
-    const headerValue = sourceRequest.headers.get(headerName);
-    if (headerValue !== null) {
-      headers.set(headerName, headerValue);
-    }
-  }
-  const destinationHeader = sourceRequest.headers.get("Destination");
-  const destinationUrl = new URL(
-    destinationHeader ?? sourceRequest.url,
-    sourceRequest.url,
-  ).toString();
-  const request = new Request(destinationUrl, {
-    method: "DELETE",
-    headers,
-  });
-  return handleDelete({ bucket, path, request });
 }
 
 async function handleMove({
@@ -895,6 +974,10 @@ async function handleMove({
   if (isSameOrDescendantPath(path, destination)) {
     return new Response("Bad Request", { status: 400 });
   }
+  // 目标是源的祖先时，覆盖目标会把源（连同目标自身）一起删除。
+  if (isSameOrDescendantPath(destination, path)) {
+    return new Response("Forbidden", { status: 403 });
+  }
 
   const sourceLockResponse = await assertLockPermission(request, bucket, path);
   if (sourceLockResponse !== null) {
@@ -911,76 +994,118 @@ async function handleMove({
 
   const destinationHead = await bucket.head(destination);
   // 虚拟目录没有 marker，head 为 null 但仍应视为已存在的目标集合。
-  const destinationExists =
-    destinationHead !== null || (await isCollectionPath(bucket, destination));
+  const destinationIsCollection =
+    destinationHead !== null
+      ? isCollectionObject(destinationHead)
+      : await isCollectionPath(bucket, destination);
+  const destinationExists = destinationHead !== null || destinationIsCollection;
   if (!overwrite && destinationExists) {
     return new Response("Precondition Failed", { status: 412 });
   }
 
-  let resource: R2Object | DavObject | null = await bucket.head(path);
+  const resourceHead = await bucket.head(path);
   const isDirectory = await isCollectionPath(bucket, path);
-  if (resource === null && !isDirectory) {
+  if (resourceHead === null && !isDirectory) {
     return new Response("Not Found", { status: 404 });
   }
-  if (resource === null) {
-    resource = {
-      key: path,
-      size: 0,
-      uploaded: new Date(),
-      etag: "",
-      httpEtag: "",
-      httpMetadata: { contentType: "application/x-directory" },
-      customMetadata: { resourcetype: "<collection />" },
-    };
-  }
-  if (path === destination) {
-    return new Response("Bad Request", { status: 400 });
-  }
+  const resource: R2Object | DavObject = resourceHead ?? {
+    key: path,
+    size: 0,
+    uploaded: new Date(),
+    etag: "",
+    httpEtag: "",
+    httpMetadata: { contentType: "application/x-directory" },
+    customMetadata: { resourcetype: "<collection />" },
+  };
 
-  if (destinationExists) {
-    const deleteResponse = await deleteDestination(bucket, destination, request);
-    if (!deleteResponse.ok) {
-      return deleteResponse;
+  // 覆盖既有集合会移除其被新内容取代的子对象：先确认这些对象没有被锁住。
+  if (destinationExists && destinationIsCollection) {
+    const recursiveLockResponse = await assertRecursiveDeletePermission(
+      request,
+      bucket,
+      destination,
+    );
+    if (recursiveLockResponse !== null) {
+      return recursiveLockResponse;
     }
   }
 
-  const moveObject = async (object: R2Object | DavObject) => {
-    const target = object.key === path
-      ? destination
-      : `${destination}/${object.key.slice(`${path}/`.length)}`;
-    const source = await bucket.get(object.key);
+  // 先记录旧目标，等新内容全部写入成功后再清理被取代的对象，避免先删目标
+  // 后因源读取/写入失败而丢掉目标数据。
+  const previousDestination = destinationIsCollection
+    ? await snapshotDestination(bucket, destination, destinationHead)
+    : new Map<string, DavObject>();
+  const { entries, error } = await collectSourceEntries(
+    bucket,
+    path,
+    resource,
+    isDirectory,
+    request.headers.get("Depth"),
+    false,
+  );
+  if (error !== null) {
+    return error;
+  }
+
+  const writtenKeys = new Set<string>();
+  const sourceDeletions: { key: string; digest: string | undefined }[] = [];
+  const moveObject = async (
+    entry: SourceEntry,
+    targetKey: string,
+  ): Promise<void> => {
+    const source = await bucket.get(entry.key);
     if (source === null) {
-      if (isCollectionObject(object)) {
-        await bucket.put(target, new Uint8Array(), {
+      if (isCollectionObject(entry.object)) {
+        const previous = await bucket.head(targetKey);
+        const previousThumbnail = previous?.customMetadata?.thumbnail;
+        await bucket.put(targetKey, new Uint8Array(), {
           httpMetadata: { contentType: "application/x-directory" },
           customMetadata: { resourcetype: "<collection />" },
         });
+        if (previousThumbnail !== undefined) {
+          await releaseThumbnailRef(bucket, previousThumbnail, targetKey);
+        }
+        writtenKeys.add(targetKey);
       }
-    } else {
-      const digest = source.customMetadata?.thumbnail;
-      // 先给目标补引用，再释放源引用，缩略图在移动全程都有引用覆盖。
-      await addThumbnailRef(bucket, digest, target);
-      await bucket.put(target, source.body, {
-        httpMetadata: source.httpMetadata,
-        customMetadata: getPreservedCustomMetadata(source.customMetadata),
-      });
-      await bucket.delete(object.key);
-      await releaseThumbnailRef(bucket, digest, object.key);
+      return;
     }
+    const previous = await bucket.head(targetKey);
+    const previousThumbnail = previous?.customMetadata?.thumbnail;
+    const digest = source.customMetadata?.thumbnail;
+    // 先给目标补引用，再释放源引用，缩略图在移动全程都有引用覆盖。
+    await addThumbnailRef(bucket, digest, targetKey);
+    await bucket.put(targetKey, source.body, {
+      httpMetadata: source.httpMetadata,
+      customMetadata: getPreservedCustomMetadata(source.customMetadata),
+    });
+    if (previousThumbnail !== digest) {
+      await releaseThumbnailRef(bucket, previousThumbnail, targetKey);
+    }
+    writtenKeys.add(targetKey);
+    sourceDeletions.push({ key: entry.key, digest });
   };
 
-  if (isDirectory) {
-    const depth = request.headers.get("Depth") ?? "infinity";
-    if (depth !== "infinity") {
-      return new Response("Bad Request", { status: 400 });
-    }
-    const promises = [moveObject({ ...resource, isCollection: true } as DavObject)];
-    for await (const object of listAll(bucket, `${path}/`, true)) {
-      promises.push(moveObject(object));
-    }
-    await Promise.all(promises);
-  } else {
-    await moveObject(resource as R2Object | DavObject);
+  const sourcePrefix = `${path}/`;
+  await Promise.all(
+    entries.map((entry) =>
+      moveObject(
+        entry,
+        entry.key === path
+          ? destination
+          : `${destination}/${entry.key.slice(sourcePrefix.length)}`,
+      ),
+    ),
+  );
+
+  await removeSupersededDestination(bucket, previousDestination, writtenKeys);
+
+  // 目标全部写成功后再删除源：中途失败时源仍然完整，不会两头落空。
+  await deleteKeysInBatches(
+    bucket,
+    sourceDeletions.map((item) => item.key),
+  );
+  for (const item of sourceDeletions) {
+    await releaseThumbnailRef(bucket, item.digest, item.key);
   }
 
   return destinationExists

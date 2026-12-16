@@ -1,6 +1,8 @@
 import {
   basename,
   encodeKey,
+  extensionChanged,
+  fileExtension,
   formatEta,
   formatRelativeDateTime,
   humanReadableSize,
@@ -80,6 +82,24 @@ describe("utils / key helpers", () => {
     expect(uniqueName("b.txt", taken)).toBe("b.txt");
     // 无扩展名时 ext 为空串，后缀直接拼在词干后
     expect(uniqueName("noext", new Set(["noext"]))).toBe("noext (2)");
+  });
+});
+
+describe("utils / 扩展名处理", () => {
+  test("fileExtension 取最后一个扩展名，隐藏文件与尾点视为无扩展名", () => {
+    expect(fileExtension("a.txt")).toBe(".txt");
+    expect(fileExtension("archive.tar.gz")).toBe(".gz");
+    expect(fileExtension("noext")).toBe("");
+    expect(fileExtension(".env")).toBe("");
+    expect(fileExtension("name.")).toBe("");
+  });
+
+  test("extensionChanged 大小写不敏感，增删改扩展名都算变化", () => {
+    expect(extensionChanged("a.md", "b.md")).toBe(false);
+    expect(extensionChanged("a.md", "b.MD")).toBe(false);
+    expect(extensionChanged("a.xlsx", "b.docx")).toBe(true);
+    expect(extensionChanged("a.md", "b")).toBe(true);
+    expect(extensionChanged("a", "b.txt")).toBe(true);
   });
 });
 

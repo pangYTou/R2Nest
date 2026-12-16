@@ -108,19 +108,27 @@ function TextPane({
 }) {
   const theme = useTheme();
   const mode = theme.palette.mode;
+  // 仅用于显示：把 CRLF / 孤立 CR 统一成 LF。每行是独立 div 且 pre 用
+  // white-space: pre-wrap，CRLF 文件的行尾会残留 \r，空行变成只有 \r 的 div，
+  // 被浏览器当成块尾换行折叠成 0 高，导致空行消失、后续行与行号错位。
+  // 原样保留 text 给复制/下载/编辑保存使用，避免改动文件原本的换行字节。
+  const displayText = useMemo(() => text.replace(/\r\n?/g, "\n"), [text]);
   const enabled =
     highlightLang !== null && text.length <= HIGHLIGHT_MAX_BYTES;
 
   const lines = useMemo(() => {
     if (!enabled) return null;
     try {
-      return tokensToLines(text, tokenizeForHighlight(text, highlightLang));
+      return tokensToLines(
+        displayText,
+        tokenizeForHighlight(displayText, highlightLang)
+      );
     } catch {
       return null;
     }
-  }, [enabled, highlightLang, text]);
+  }, [enabled, highlightLang, displayText]);
 
-  const plainLines = useMemo(() => text.split("\n"), [text]);
+  const plainLines = useMemo(() => displayText.split("\n"), [displayText]);
   const showGutter = plainLines.length <= LINE_NUMBER_CAP;
   const tokenColor = (kind: LineToken["kind"]) =>
     kind === "plain" ? undefined : TOKEN_COLORS[mode][kind];

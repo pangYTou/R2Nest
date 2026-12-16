@@ -1,7 +1,5 @@
 import type * as React from "react";
 
-import { strings } from "./strings";
-
 // 键盘/粘贴/拖拽等全局交互的判定辅助，供 Main 与各 hooks 共用。
 
 export function isTypingTarget(target: EventTarget | null) {
@@ -31,16 +29,6 @@ export function parentKey(key: string) {
   const trimmed = key.replace(/\/$/, "");
   const index = trimmed.lastIndexOf("/");
   return index >= 0 ? trimmed.slice(0, index + 1) : "";
-}
-
-export function stampPastedName(file: File) {
-  const subtype = (file.type.split("/")[1] || "png").replace("jpeg", "jpg");
-  const ext = subtype.split("+")[0] || "png";
-  const now = new Date();
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${strings.pastedImage} ${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(
-    now.getDate()
-  )}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}.${ext}`;
 }
 
 export function dragHasFiles(event: DragEvent | React.DragEvent) {

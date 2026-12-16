@@ -2,6 +2,7 @@ import { vi, type Mock } from "vitest";
 import { act, renderHook } from "@testing-library/react";
 
 import { processTransferTask } from "../transfer";
+import { clearCredentials, setCredentials } from "../auth";
 import {
   TransferQueueProvider,
   useTransferQueue,
@@ -342,6 +343,40 @@ describe("transferQueue 状态机", () => {
     });
     await flushMicrotasks();
     expect(result.current.tasks[0].status).toBe("paused");
+  });
+
+  test("退出登录会中止在途任务并清空队列", async () => {
+    setCredentials({ username: "alice", password: "p" });
+    try {
+      const { result } = renderHook(useQueue, {
+        wrapper: TransferQueueProvider,
+      });
+      act(() => {
+        result.current.actions.enqueue(
+          { basedir: "f/", file: makeFile("1.txt") },
+          { basedir: "f/", file: makeFile("2.txt") }
+        );
+      });
+      await flushMicrotasks();
+      expect(result.current.tasks).toHaveLength(2);
+      expect(
+        result.current.tasks.every((task) => task.status === "in-progress")
+      ).toBe(true);
+
+      act(() => {
+        clearCredentials();
+      });
+      await flushMicrotasks();
+
+      expect(result.current.tasks).toHaveLength(0);
+      const signals = mockProcess.mock.calls.map(
+        (call) => (call[0] as { signal?: AbortSignal }).signal
+      );
+      expect(signals).toHaveLength(2);
+      expect(signals.every((signal) => signal?.aborted)).toBe(true);
+    } finally {
+      clearCredentials();
+    }
   });
 
   test("progress and state callbacks update task", async () => {

@@ -12,6 +12,7 @@ import {
   searchFiles,
 } from "../transfer";
 import { authFetch } from "../auth";
+import { translate } from "../strings";
 
 import {
   asAuthFetchMock,
@@ -168,12 +169,24 @@ describe("transfer / copyPaste", () => {  test("COPY 与 MOVE 使用不同方�
     expect(url).toBe("/webdav/a.txt");
     expect(init.method).toBe("COPY");
     expect(String(init.headers.Destination)).toContain("/webdav/b.txt");
+    // 应用内操作默认禁止覆盖：目标已存在由服务端返回 412
+    expect(init.headers.Overwrite).toBe("F");
 
     mockAuthFetch.mockReset();
     mockAuthFetch.mockOk({});
     await copyPaste("a.txt", "b.txt", true);
     [url, init] = mockAuthFetch.mock.calls[0];
     expect(init.method).toBe("MOVE");
+    expect(init.headers.Overwrite).toBe("F");
+  });
+
+  test("目标已存在返回 412 时抛出同名冲突错误", async () => {
+    mockAuthFetch.mockError(412, "Precondition Failed");
+    await expect(copyPaste("a.txt", "b.txt")).rejects.toMatchObject({
+      message: translate("nameExists"),
+      code: "NAME_EXISTS",
+    });
+    expect(mockAuthFetch.mock.calls[0][1].headers.Overwrite).toBe("F");
   });
 
   test("失败抛错", async () => {
@@ -196,9 +209,19 @@ describe("transfer / ensureParentDirs", () => {
     expect(mockAuthFetch).not.toHaveBeenCalled();
   });
 
-  test("MKCOL 失败被忽略", async () => {
-    mockAuthFetch.mockRejectedValue(new Error("405"));
-    await expect(ensureParentDirs("x/y/file.txt")).resolves.toBeUndefined();
+  test("MKCOL 失败被忽略且不写入缓存", async () => {
+    mockAuthFetch.mockRejectedValue(new Error("network down"));
+    await expect(
+      ensureParentDirs("no-cache-verify/parent/file.txt")
+    ).resolves.toBeUndefined();
+
+    mockAuthFetch.mockClear();
+    mockAuthFetch.mockOk({}, 201);
+    await ensureParentDirs("no-cache-verify/parent/file.txt");
+    expect(mockAuthFetch.mock.calls.map(([url]) => url)).toEqual([
+      "/webdav/no-cache-verify",
+      "/webdav/no-cache-verify/parent",
+    ]);
   });
 });
 
@@ -217,6 +240,17 @@ describe("transfer / ensureDirectory", () => {
     await expect(ensureDirectory("ensure-dir-existing/child")).resolves.toBeUndefined();
     mockAuthFetch.mockError(500, "boom");
     await expect(ensureDirectory("ensure-dir-failed/child")).rejects.toThrow("boom");
+  });
+
+  test("显式目录任务不复用文件上传留下的父级缓存", async () => {
+    mockAuthFetch.mockOk({}, 201);
+    await ensureParentDirs("explicit-dir-cache/a.txt");
+    mockAuthFetch.mockClear();
+
+    await ensureDirectory("explicit-dir-cache");
+    expect(mockAuthFetch.mock.calls.map(([url]) => url)).toEqual([
+      "/webdav/explicit-dir-cache",
+    ]);
   });
 });
 

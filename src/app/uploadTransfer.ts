@@ -114,8 +114,28 @@ export async function blobDigest(blob: Blob) {
 // 恰好 100MB 的文件若切成一个分块会顶在请求体边缘，这里用 50MB 更安全。
 export const SIZE_LIMIT = 50 * 1000 * 1000; // 50MB
 
-// Folders already ensured this session (so we don't send redundant MKCOLs)
+// Folders already ensured during the current upload batch (so we don't send
+// redundant MKCOLs). The cache must not survive across upload actions: a folder
+// can be deleted/recreated between two uploads while this module stays loaded.
+let activeUploadBatchId: string | undefined;
 const ensuredDirs = new Set<string>();
+
+function beginUploadBatch(uploadBatchId?: string) {
+  if (!uploadBatchId || uploadBatchId === activeUploadBatchId) return;
+  activeUploadBatchId = uploadBatchId;
+  ensuredDirs.clear();
+}
+
+/** Remove cached ancestors of remoteKey (used when the server says the parent is gone). */
+function forgetParentDirs(remoteKey: string) {
+  const segments = remoteKey.split("/").filter(Boolean);
+  segments.pop();
+  let current = "";
+  for (const segment of segments) {
+    current = current ? `${current}/${segment}` : segment;
+    ensuredDirs.delete(current);
+  }
+}
 
 export async function ensureParentDirs(remoteKey: string) {
   const segments = remoteKey.split("/").filter(Boolean);
@@ -125,13 +145,18 @@ export async function ensureParentDirs(remoteKey: string) {
     current = current ? `${current}/${segment}` : segment;
     if (ensuredDirs.has(current)) continue;
     try {
-      await authFetch(`${WEBDAV_ENDPOINT}${encodeKey(current)}`, {
+      const response = await authFetch(`${WEBDAV_ENDPOINT}${encodeKey(current)}`, {
         method: "MKCOL",
       });
+      // 405 means the collection already exists. Only successful attempts are
+      // cached; otherwise a later retry could skip a directory that is missing.
+      if (response.ok || response.status === 405) {
+        ensuredDirs.add(current);
+      }
     } catch {
-      // ignore: the folder may already exist (MKCOL returns 405 there)
+      // Network/auth failures must not be cached either; the PUT/retry path
+      // will surface the real error.
     }
-    ensuredDirs.add(current);
   }
 }
 
@@ -146,7 +171,8 @@ export async function ensureDirectory(remoteKey: string) {
   let current = "";
   for (const segment of segments) {
     current = current ? `${current}/${segment}` : segment;
-    if (ensuredDirs.has(current)) continue;
+    // 目录任务的目标目录本身可能在上一次上传后被删除，不能复用父级缓存。
+    // MKCOL 对已存在目录返回 405，重复发送是幂等的。
     const response = await authFetch(
       `${WEBDAV_ENDPOINT}${encodeKey(current)}`,
       { method: "MKCOL" }
@@ -509,6 +535,7 @@ export async function processTransferTask({
   const { remoteKey, file } = task;
   if (task.type !== "upload") throw new Error("Invalid task");
   if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
+  beginUploadBatch(task.uploadBatchId);
   if (task.isDirectory || remoteKey.endsWith("/")) {
     await ensureDirectory(remoteKey);
     return new Response(null, { status: 201 });
@@ -555,13 +582,23 @@ export async function processTransferTask({
     });
   } else {
     const uploadUrl = `${WEBDAV_ENDPOINT}${encodeKey(remoteKey)}`;
-    const response = await xhrFetch(uploadUrl, {
-      method: "PUT",
-      headers,
-      body: file,
-      signal,
-      onUploadProgress: onTaskProgress,
-    });
+    const uploadOnce = () =>
+      xhrFetch(uploadUrl, {
+        method: "PUT",
+        headers,
+        body: file,
+        signal,
+        onUploadProgress: onTaskProgress,
+      });
+    let response = await uploadOnce();
+    if (response.status === 409) {
+      // Missing parent collection: the directory was removed after this batch
+      // cached it (or the cache came from a failed MKCOL). Forget the stale
+      // ancestors, recreate them, and retry the PUT once.
+      forgetParentDirs(remoteKey);
+      await ensureParentDirs(remoteKey);
+      response = await uploadOnce();
+    }
     if (!response.ok) {
       throw new Error((await response.text()) || translate("uploadFailedGeneric"));
     }

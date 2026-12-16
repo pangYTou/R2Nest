@@ -1,5 +1,5 @@
 /* eslint-disable react-hooks/exhaustive-deps */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { strings, translate } from "./app/strings";
 import {
   Box,
@@ -125,13 +125,20 @@ function ShareDialog({
   const [extractCode, setExtractCode] = useState("");
   const [shares, setShares] = useState<ShareInfo[]>([]);
   const [loading, setLoading] = useState(false);
+  const activeKeyRef = useRef<string | null>(null);
+  const refreshSeqRef = useRef(0);
 
-  const refresh = async () => {
-    if (!file) return;
+  const refresh = async (targetKey?: string) => {
+    const key = targetKey ?? activeKeyRef.current;
+    if (!key) return;
+    const seq = ++refreshSeqRef.current;
     try {
       const all = await listShares();
-      setShares(all.filter((share) => share.key === file.key));
+      // 用户已切到别的文件（或又发起了一次刷新）：晚到的旧列表直接丢弃。
+      if (seq !== refreshSeqRef.current || activeKeyRef.current !== key) return;
+      setShares(all.filter((share) => share.key === key));
     } catch (error) {
+      if (seq !== refreshSeqRef.current || activeKeyRef.current !== key) return;
       onNotify(errorMessage(error), "error");
     }
   };
@@ -139,12 +146,19 @@ function ShareDialog({
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (open && file) {
+      activeKeyRef.current = file.key;
+      // 使上一个文件尚未返回的分享列表请求失效。
+      refreshSeqRef.current += 1;
+      setShares([]);
       setExpiry("never");
       setCustomDays(String(CUSTOM_EXPIRY_DEFAULT.days));
       setCustomHours(String(CUSTOM_EXPIRY_DEFAULT.hours));
       setCustomMinutes(String(CUSTOM_EXPIRY_DEFAULT.minutes));
       setExtractCode("");
-      refresh();
+      void refresh(file.key);
+    } else {
+      activeKeyRef.current = null;
+      refreshSeqRef.current += 1;
     }
   }, [open, file]);
 
@@ -170,7 +184,7 @@ function ShareDialog({
     setLoading(true);
     try {
       const created = await createShare(file.key, options);
-      await refresh();
+      await refresh(file.key);
       onNotify(translate("shareLinkCreated"), "success");
       try {
         await navigator.clipboard.writeText(formatShareClipboard(created));

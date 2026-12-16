@@ -860,6 +860,21 @@ describe("webdav DELETE", () => {
     expect(bucket.has("docs/sub/b.txt")).toBe(false);
   });
 
+  test("root DELETE is rejected and preserves the whole drive", async () => {
+    const bucket = new InMemoryBucket();
+    bucket.seed([
+      { key: "a.txt", body: "A" },
+      { key: "docs/b.txt", body: "B" },
+    ]);
+    const response = await call(
+      req("/webdav/", "DELETE", { Authorization: AUTH }),
+      makeEnv(bucket)
+    );
+    expect(response.status).toBe(405);
+    expect(bucket.rawText("a.txt")).toBe("A");
+    expect(bucket.rawText("docs/b.txt")).toBe("B");
+  });
+
   test("missing resource is 404", async () => {
     const bucket = new InMemoryBucket();
     const response = await call(
@@ -955,6 +970,61 @@ describe("webdav MOVE", () => {
     expect(bucket.has("a.txt")).toBe(false);
   });
 
+  test("overwriting an existing directory replaces its tree and removes stale entries", async () => {
+    const bucket = new InMemoryBucket();
+    bucket.seedDir("docs");
+    bucket.seed([
+      { key: "docs/a.txt", body: "A" },
+      { key: "docs/sub/b.txt", body: "B" },
+    ]);
+    bucket.seedDir("target");
+    bucket.seed([
+      { key: "target/a.txt", body: "OLD" },
+      { key: "target/stale.txt", body: "STALE" },
+      { key: "target/sub/old.txt", body: "OLD2" },
+    ]);
+    const response = await call(
+      req("/webdav/docs", "MOVE", {
+        Authorization: AUTH,
+        Destination: `${HOST}/webdav/target`,
+      }),
+      makeEnv(bucket)
+    );
+    expect(response.status).toBe(204);
+    expect(bucket.rawText("target/a.txt")).toBe("A");
+    expect(bucket.rawText("target/sub/b.txt")).toBe("B");
+    expect(bucket.has("target/stale.txt")).toBe(false);
+    expect(bucket.has("target/sub/old.txt")).toBe(false);
+    expect(bucket.has("docs")).toBe(false);
+    expect(bucket.has("docs/a.txt")).toBe(false);
+  });
+
+  test("failed move write keeps the source and old destination intact", async () => {
+    const bucket = new InMemoryBucket();
+    bucket.seedDir("docs");
+    bucket.seed([{ key: "docs/a.txt", body: "A" }]);
+    bucket.seedDir("dest");
+    bucket.seed([{ key: "dest/old.txt", body: "OLD" }]);
+    const originalPut = bucket.put.bind(bucket);
+    (bucket as any).put = async (key: string, value: any, options?: any) => {
+      if (key === "dest/a.txt") {
+        throw new Error("simulated destination write failure");
+      }
+      return originalPut(key, value, options);
+    };
+    await expect(
+      call(
+        req("/webdav/docs", "MOVE", {
+          Authorization: AUTH,
+          Destination: `${HOST}/webdav/dest`,
+        }),
+        makeEnv(bucket)
+      )
+    ).rejects.toThrow("simulated destination write failure");
+    expect(bucket.rawText("dest/old.txt")).toBe("OLD");
+    expect(bucket.rawText("docs/a.txt")).toBe("A");
+  });
+
   test("Overwrite F with existing destination is 412", async () => {
     const bucket = new InMemoryBucket();
     bucket.seed([{ key: "a.txt", body: "A" }, { key: "b.txt", body: "B" }]);
@@ -994,6 +1064,26 @@ describe("webdav MOVE", () => {
       makeEnv(bucket)
     );
     expect(response.status).toBe(400);
+  });
+
+  test("destination ancestor of source is 403 and preserves both", async () => {
+    const bucket = new InMemoryBucket();
+    bucket.seedDir("docs");
+    bucket.seedDir("docs/sub");
+    bucket.seed([
+      { key: "docs/a.txt", body: "A" },
+      { key: "docs/sub/b.txt", body: "B" },
+    ]);
+    const response = await call(
+      req("/webdav/docs/sub", "MOVE", {
+        Authorization: AUTH,
+        Destination: `${HOST}/webdav/docs`,
+      }),
+      makeEnv(bucket)
+    );
+    expect(response.status).toBe(403);
+    expect(bucket.rawText("docs/a.txt")).toBe("A");
+    expect(bucket.rawText("docs/sub/b.txt")).toBe("B");
   });
 
   test("destination inside internal prefix is 404", async () => {
@@ -1118,6 +1208,80 @@ describe("webdav COPY", () => {
     expect(bucket.rawText("a.txt")).toBe("A");
   });
 
+  test("overwriting an existing directory replaces its tree and removes stale entries", async () => {
+    const bucket = new InMemoryBucket();
+    bucket.seedDir("docs");
+    bucket.seed([
+      { key: "docs/a.txt", body: "A" },
+      { key: "docs/sub/b.txt", body: "B" },
+    ]);
+    bucket.seedDir("target");
+    bucket.seed([
+      { key: "target/stale.txt", body: "STALE" },
+      { key: "target/sub/old.txt", body: "OLD2" },
+    ]);
+    const response = await call(
+      req("/webdav/docs", "COPY", {
+        Authorization: AUTH,
+        Destination: `${HOST}/webdav/target`,
+      }),
+      makeEnv(bucket)
+    );
+    expect(response.status).toBe(204);
+    expect(bucket.rawText("target/a.txt")).toBe("A");
+    expect(bucket.rawText("target/sub/b.txt")).toBe("B");
+    expect(bucket.has("target/stale.txt")).toBe(false);
+    expect(bucket.has("target/sub/old.txt")).toBe(false);
+    expect(bucket.rawText("docs/a.txt")).toBe("A");
+  });
+
+  test("overwriting a directory with a file removes the old directory contents", async () => {
+    const bucket = new InMemoryBucket();
+    bucket.seed([{ key: "a.txt", body: "A" }]);
+    bucket.seedDir("target");
+    bucket.seed([
+      { key: "target/old.txt", body: "OLD" },
+      { key: "target/sub/old2.txt", body: "OLD2" },
+    ]);
+    const response = await call(
+      req("/webdav/a.txt", "COPY", {
+        Authorization: AUTH,
+        Destination: `${HOST}/webdav/target`,
+      }),
+      makeEnv(bucket)
+    );
+    expect(response.status).toBe(204);
+    expect(bucket.rawText("target")).toBe("A");
+    expect(bucket.has("target/old.txt")).toBe(false);
+    expect(bucket.has("target/sub/old2.txt")).toBe(false);
+  });
+
+  test("failed copy after overwrite starts keeps old destination objects", async () => {
+    const bucket = new InMemoryBucket();
+    bucket.seedDir("docs");
+    bucket.seed([{ key: "docs/a.txt", body: "A" }]);
+    bucket.seedDir("dest");
+    bucket.seed([{ key: "dest/old.txt", body: "OLD" }]);
+    const originalGet = bucket.get.bind(bucket);
+    (bucket as any).get = async (key: string, options?: any) => {
+      if (key === "docs/a.txt") {
+        throw new Error("simulated source read failure");
+      }
+      return originalGet(key, options);
+    };
+    await expect(
+      call(
+        req("/webdav/docs", "COPY", {
+          Authorization: AUTH,
+          Destination: `${HOST}/webdav/dest`,
+        }),
+        makeEnv(bucket)
+      )
+    ).rejects.toThrow("simulated source read failure");
+    expect(bucket.rawText("dest/old.txt")).toBe("OLD");
+    expect(bucket.rawText("docs/a.txt")).toBe("A");
+  });
+
   test("missing source is 404", async () => {
     const bucket = new InMemoryBucket();
     const response = await call(
@@ -1141,6 +1305,26 @@ describe("webdav COPY", () => {
       makeEnv(bucket)
     );
     expect(response.status).toBe(404);
+  });
+
+  test("destination ancestor of source is 403 and preserves both", async () => {
+    const bucket = new InMemoryBucket();
+    bucket.seedDir("docs");
+    bucket.seedDir("docs/sub");
+    bucket.seed([
+      { key: "docs/a.txt", body: "A" },
+      { key: "docs/sub/b.txt", body: "B" },
+    ]);
+    const response = await call(
+      req("/webdav/docs/sub", "COPY", {
+        Authorization: AUTH,
+        Destination: `${HOST}/webdav/docs`,
+      }),
+      makeEnv(bucket)
+    );
+    expect(response.status).toBe(403);
+    expect(bucket.rawText("docs/a.txt")).toBe("A");
+    expect(bucket.rawText("docs/sub/b.txt")).toBe("B");
   });
 
   test("cross-origin Destination is 400", async () => {

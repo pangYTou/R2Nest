@@ -44,6 +44,7 @@ import {
   selectDirectoryFiles,
 } from "./app/transfer";
 import { useUploadInputs } from "./app/useUploadInputs";
+import { invalidateFolderCounts } from "./app/folderCounts";
 import { useDragDropUpload } from "./app/useDragDropUpload";
 import { useFolderCounts } from "./app/useFolderCounts";
 import { useFolderListing } from "./app/useFolderListing";
@@ -197,10 +198,19 @@ function Main({
 
   useEffect(() => {
     if (previousActive.current > 0 && activeUploads === 0) {
+      // 上传（含新建目录）会让目标目录的直接子项数变化；清掉这些目录的计数缓存，
+      // 并触发可见文件夹重新计数。任务全部结束后只做一次。
+      const dirs = transferQueue
+        .filter((task) => task.type === "upload")
+        .map((task) => task.basedir);
+      // 队列里还留着任务时只清目标目录；任务已被清掉（如完成后点了清除）
+      // 时无从得知目标，整份失效更稳妥。
+      if (dirs.length) invalidateFolderCounts(dirs);
+      else invalidateFolderCounts();
       loadListing();
     }
     previousActive.current = activeUploads;
-  }, [activeUploads, loadListing]);
+  }, [activeUploads, loadListing, transferQueue]);
 
   const { visibleFiles } = useVisibleFiles({
     files,
@@ -287,6 +297,23 @@ function Main({
           : "") === parent
     );
   }, [previewFile, visibleFiles]);
+
+  // 重命名目标同目录下的其它名称：用于在对话框里先行拦截重名。
+  // 全盘搜索时 files 可能只是部分结果，服务端还会用 Overwrite: F 兜底。
+  const renameSiblingNames = useMemo(() => {
+    if (!renameTarget) return [];
+    const parent = renameTarget.key.slice(
+      0,
+      renameTarget.key.length - renameTarget.name.length
+    );
+    return files
+      .filter((item) => {
+        if (item.key === renameTarget.key) return false;
+        const itemParent = item.key.slice(0, item.key.length - item.name.length);
+        return itemParent === parent;
+      })
+      .map((item) => item.name);
+  }, [files, renameTarget]);
 
   const enqueueToCwd = useCallback(
     (incoming: File[]) => enqueueToDir(incoming, cwd, takenForCwd),
@@ -382,13 +409,31 @@ function Main({
     input.multiple = true;
     input.value = "";
     input.style.display = "none";
-    document.body.appendChild(input);
+    let cleaned = false;
+    const cleanup = () => {
+      if (cleaned) return;
+      cleaned = true;
+      window.removeEventListener("focus", onWindowFocus);
+      input.remove();
+    };
     input.onchange = () => {
       const picked = input.files ? Array.from(input.files) : [];
       input.value = "";
-      input.remove();
+      cleanup();
       if (picked.length) enqueueToCwd(picked);
     };
+    // 部分浏览器支持 cancel 事件；不支持时用户在文件选择器里点取消不会触发
+    // change，隐藏 input 会一直挂在 body 上。回到窗口后用焦点兜底回收。
+    input.oncancel = cleanup;
+    input.addEventListener("cancel", cleanup);
+    const onWindowFocus = () => {
+      window.setTimeout(() => {
+        if (cleaned) return;
+        if (!input.files || input.files.length === 0) cleanup();
+      }, 200);
+    };
+    window.addEventListener("focus", onWindowFocus);
+    document.body.appendChild(input);
     input.click();
   }, [enqueueToCwd]);
 
@@ -582,6 +627,7 @@ function Main({
         onSubmit={async (name) => {
           try {
             await createFolder(cwd, name);
+            invalidateFolderCounts([cwd, `${cwd}${name}`]);
             setShowCreateFolder(false);
             onNotify(translate("folderCreated"), "success");
             await loadListing();
@@ -603,6 +649,8 @@ function Main({
       <RenameDialog
         open={Boolean(renameTarget)}
         currentName={renameTarget?.name ?? ""}
+        existingNames={renameSiblingNames}
+        isDirectory={Boolean(renameTarget?.isDir)}
         onClose={() => setRenameTarget(null)}
         onSubmit={handleRenameSubmit}
       />

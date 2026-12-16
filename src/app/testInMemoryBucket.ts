@@ -694,18 +694,4 @@ export function makeContext<TEnv extends object>(
   return context as unknown as Parameters<PagesFunction<TEnv>>[0];
 }
 
-/** 可注入 body/headers 的 GET/PUT 等请求构造（默认补 Authority 便于 new URL）。 */
-export function makeRequest(
-  url: string,
-  method: string,
-  headers?: Record<string, string>,
-  body?: BodyInit | null
-): Request {
-  return new Request(url, {
-    method,
-    headers,
-    body: body ?? undefined,
-  });
-}
-
 export { NodeReadableStream };

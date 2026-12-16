@@ -1,5 +1,5 @@
 import { vi, type Mock } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 import ShareDialog from "../../ShareDialog";
 import { createShare, listShares, revokeShare } from "../share";
@@ -290,5 +290,46 @@ describe("ShareDialog", () => {
       "src",
       expect.stringMatching(/^data:image\/png;base64,/)
     );
+  });
+
+  test("切换文件后，旧文件的分享列表晚到不会覆盖当前文件", async () => {
+    let resolveA!: (values: ShareInfo[]) => void;
+    let resolveB!: (values: ShareInfo[]) => void;
+    mockListShares
+      .mockImplementationOnce(
+        () => new Promise<ShareInfo[]>((resolve) => (resolveA = resolve))
+      )
+      .mockImplementationOnce(
+        () => new Promise<ShareInfo[]>((resolve) => (resolveB = resolve))
+      );
+    const fileB = { ...file, key: "b.txt", name: "b.txt" };
+    const shareB: ShareInfo = {
+      ...share,
+      token: "tokB",
+      key: "b.txt",
+      name: "b.txt",
+      url: "https://x.example/s/tokB",
+    };
+    const { rerender } = render(
+      <ShareDialog open file={file} onClose={vi.fn()} onNotify={vi.fn()} />
+    );
+    await waitFor(() => expect(mockListShares).toHaveBeenCalledTimes(1));
+    rerender(
+      <ShareDialog open file={fileB} onClose={vi.fn()} onNotify={vi.fn()} />
+    );
+    await waitFor(() => expect(mockListShares).toHaveBeenCalledTimes(2));
+
+    await act(async () => {
+      resolveB([shareB]);
+      await Promise.resolve();
+    });
+    await waitFor(() => expect(screen.getByText(shareB.url)).toBeInTheDocument());
+
+    await act(async () => {
+      resolveA([share]);
+      await Promise.resolve();
+    });
+    await waitFor(() => expect(screen.queryByText(share.url)).not.toBeInTheDocument());
+    expect(screen.getByText(shareB.url)).toBeInTheDocument();
   });
 });

@@ -58,6 +58,23 @@ export function basename(key: string) {
   return key.replace(/\/$/, "").split("/").pop() ?? "";
 }
 
+/**
+ * 文件名的扩展名（含点），没有扩展名返回空串。
+ * 「.env」这类隐藏文件与「name.」这种尾点写法都视为没有扩展名。
+ */
+export function fileExtension(name: string): string {
+  const dot = name.lastIndexOf(".");
+  if (dot <= 0 || dot === name.length - 1) return "";
+  return name.slice(dot);
+}
+
+/** 只比较扩展名（大小写不敏感），用于判断重命名是否改动了后缀。 */
+export function extensionChanged(currentName: string, nextName: string): boolean {
+  return (
+    fileExtension(currentName).toLowerCase() !== fileExtension(nextName).toLowerCase()
+  );
+}
+
 export function isDirectory(file: Pick<FileItem, "isDir">) {
   return file.isDir;
 }

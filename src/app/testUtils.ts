@@ -27,14 +27,6 @@ export function jsonResponse(body: unknown, ok = true, status = 200): Response {
   } as unknown as Response;
 }
 
-/** 真 Response 工厂：后端 functions 直测用（状态码、headers、流语义与运行时一致）。 */
-export function httpJsonResponse(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { "Content-Type": "application/json; charset=utf-8" },
-  });
-}
-
 /* ------------------------------------------------------------------ *
  * authFetch mock
  * ------------------------------------------------------------------ */
@@ -83,16 +75,6 @@ export function asAuthFetchMock(fetchFn: unknown): AuthFetchMock {
     return fn;
   };
   return fn;
-}
-
-/* ------------------------------------------------------------------ *
- * storage 清理
- * ------------------------------------------------------------------ */
-
-/** beforeEach/afterEach 用：清空 localStorage 与 sessionStorage。 */
-export function clearStorage(): void {
-  localStorage.clear();
-  sessionStorage.clear();
 }
 
 /* ------------------------------------------------------------------ *

@@ -165,6 +165,32 @@ describe("counts", () => {
     expect(body.counts).toEqual({ docs: 3, ghost: 0 });
   });
 
+  test("同一子目录同时以目录 marker 对象和分隔前缀出现时只计一次", async () => {
+    const list = vi.fn().mockResolvedValue({
+      objects: [
+        // 目录自身的 marker 不算子项
+        { key: "docs/" },
+        { key: "docs/sub/" },
+        { key: "docs/a.txt" },
+        { key: "docs/b.txt" },
+      ],
+      delimitedPrefixes: ["docs/sub/"],
+      truncated: false,
+    });
+    const request = new Request(`${HOST}/api/counts`, {
+      method: "POST",
+      headers: { Authorization: AUTH, "Content-Type": "application/json" },
+      body: JSON.stringify({ paths: ["docs"] }),
+    });
+    const response = await countsOnPost(
+      makeContext(request, makeEnv({ asBucket: () => ({ list }) } as unknown as InMemoryBucket))
+    );
+    expect(response.status).toBe(200);
+    // a.txt + b.txt + sub（marker 与 prefix 指向同一子项）= 3
+    expect(await response.json()).toEqual({ counts: { docs: 3 } });
+    expect(list).toHaveBeenCalledWith({ prefix: "docs/", delimiter: "/", cursor: undefined });
+  });
+
   test("非数组 paths 返回空 counts；非法路径跳过；上限 100 条", async () => {
     const bucket = new InMemoryBucket();
     const notArray = await postCounts(bucket, { paths: "docs" });

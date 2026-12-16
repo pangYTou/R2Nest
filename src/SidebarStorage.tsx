@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Box, Typography } from "@mui/material";
 import { authFetch } from "./app/auth";
 import { translate, strings } from "./app/strings";
+import { subscribeStorageUsageChanged } from "./app/storageEvents";
 import { useTransferQueue } from "./app/transferQueue";
 
 type StorageStatus = {
@@ -19,36 +20,41 @@ export default function SidebarStorage() {
     ["pending", "in-progress", "paused"].includes(task.status)
   ).length;
   const previousActive = useRef(active);
+  const mountedRef = useRef(true);
+  const loadSeqRef = useRef(0);
 
-  useEffect(() => {
-    let canceled = false;
-    const load = async () => {
-      try {
-        const response = await authFetch("/api/storage");
-        if (!response.ok) return;
-        const data = (await response.json()) as StorageStatus;
-        if (!canceled) setStatus(data);
-      } catch {
-        // The sidebar widget stays hidden when storage status is unavailable.
-      }
-    };
-    void load();
-    return () => {
-      canceled = true;
-    };
+  const load = useCallback(async () => {
+    const seq = ++loadSeqRef.current;
+    try {
+      const response = await authFetch("/api/storage");
+      if (!response.ok) return;
+      const data = (await response.json()) as StorageStatus;
+      // 只采用最新一次请求，避免晚到的旧用量覆盖删除后的新值。
+      if (mountedRef.current && seq === loadSeqRef.current) setStatus(data);
+    } catch {
+      // The sidebar widget stays hidden when storage status is unavailable.
+    }
   }, []);
 
   useEffect(() => {
+    mountedRef.current = true;
+    void load();
+    // 删除 / 恢复 / 彻底删除等操作完成后刷新，不必等上传队列或整页重载。
+    const unsubscribe = subscribeStorageUsageChanged(() => {
+      void load();
+    });
+    return () => {
+      mountedRef.current = false;
+      unsubscribe();
+    };
+  }, [load]);
+
+  useEffect(() => {
     if (previousActive.current > 0 && active === 0) {
-      authFetch("/api/storage")
-        .then((response) => (response.ok ? response.json() : null))
-        .then((data) => {
-          if (data) setStatus(data as StorageStatus);
-        })
-        .catch(() => {});
+      void load();
     }
     previousActive.current = active;
-  }, [active]);
+  }, [active, load]);
 
   if (!status) return null;
 

@@ -139,17 +139,18 @@ describe("webdav thumbnail reference counting", () => {
     expect(await bucket.asBucket().head(thumbKey(D2))).toBeNull();
   });
 
-  it("delete-all wipes the internal thumbnails subtree too", async () => {
+  it("root DELETE is rejected and never wipes the drive", async () => {
     const bucket = new InMemoryBucket();
     await uploadWithThumbnail(bucket, "a.png", D1);
     await uploadWithThumbnail(bucket, "b.png", D1);
 
-    expect((await call(req("/webdav/", "DELETE"), makeEnv(bucket))).status).toBe(204);
+    expect((await call(req("/webdav/", "DELETE"), makeEnv(bucket))).status).toBe(405);
+    expect(await bucket.asBucket().head("a.png")).not.toBeNull();
+    expect(await bucket.asBucket().head("b.png")).not.toBeNull();
     const leftovers = await bucket
       .asBucket()
       .list({ prefix: "_$flaredrive$/thumbnails/" });
-    expect(leftovers.objects).toHaveLength(0);
-    expect(await bucket.asBucket().head("a.png")).toBeNull();
+    expect(leftovers.objects.length).toBeGreaterThan(0);
   });
 
   it("COPY adds a marker for the destination and survives source deletion", async () => {

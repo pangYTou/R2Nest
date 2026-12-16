@@ -348,6 +348,53 @@ describe("PreviewDialog 文本路径补充分支", () => {
     (document.createElement as Mock).mockRestore();
   });
 
+  test("CRLF 文本的空行仍占一行，且不改动复制得到的原始换行", async () => {
+    const raw = "zheshidiyihang\r\nzheshidierhang\r\n\r\nssss";
+    mockAuthFetch.mockResolvedValue(textReaderResponse(raw));
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.assign(navigator, { clipboard: { writeText } });
+    renderPreview({ ...img, key: "a.txt", name: "a.txt", contentType: "text/plain" });
+    await waitFor(() => expect(document.querySelector("pre")).toBeTruthy());
+    const pre = document.querySelector("pre")!;
+    // 空行渲染成 nbsp 占位行，而不是只剩 \r 的 0 高 div
+    expect(Array.from(pre.children).map((el) => el.textContent)).toEqual([
+      "zheshidiyihang",
+      "zheshidierhang",
+      "\u00a0",
+      "ssss",
+    ]);
+    // 显示归一只作用于渲染，复制仍拿到原始 CRLF 文本
+    fireEvent.click(screen.getByText(strings.copyAll));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith(raw));
+  });
+
+  test("只有 CR 换行的旧式文本也按行显示", async () => {
+    mockAuthFetch.mockResolvedValue(textReaderResponse("a\rb\r\rc"));
+    renderPreview({ ...img, key: "old.txt", name: "old.txt", contentType: "text/plain" });
+    await waitFor(() => expect(document.querySelector("pre")).toBeTruthy());
+    const pre = document.querySelector("pre")!;
+    expect(Array.from(pre.children).map((el) => el.textContent)).toEqual([
+      "a",
+      "b",
+      "\u00a0",
+      "c",
+    ]);
+  });
+
+  test("语法高亮路径的 CRLF 空行同样保留", async () => {
+    mockAuthFetch.mockResolvedValue(
+      textReaderResponse("const a = 1;\r\n\r\nconst b = 2;")
+    );
+    renderPreview({ ...img, key: "a.js", name: "a.js", contentType: "text/javascript" });
+    await waitFor(() => expect(document.querySelector("pre")).toBeTruthy());
+    const pre = document.querySelector("pre")!;
+    expect(Array.from(pre.children).map((el) => el.textContent)).toEqual([
+      "const a = 1;",
+      "\u00a0",
+      "const b = 2;",
+    ]);
+  });
+
   test("copyAll 失败时错误提示", async () => {
     mockAuthFetch.mockResolvedValue(textReaderResponse("hello"));
     Object.assign(navigator, {

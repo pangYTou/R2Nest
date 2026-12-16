@@ -91,11 +91,14 @@ function MobileNav({
   if (!visible) return null;
 
   const uploads = transferQueue.filter((task) => task.type === "upload");
-  const activeUploads = uploads.filter((task) =>
+  // 进度环只反映进行中（含等待/暂停）的上传；已完成的旧任务不能计入分子/分母，
+  // 否则此前的历史任务会把新上传的百分比算歪。
+  const activeUploadTasks = uploads.filter((task) =>
     ["pending", "in-progress", "paused"].includes(task.status)
-  ).length;
-  const total = uploads.reduce((sum, task) => sum + task.total, 0);
-  const loaded = uploads.reduce((sum, task) => sum + task.loaded, 0);
+  );
+  const activeUploads = activeUploadTasks.length;
+  const total = activeUploadTasks.reduce((sum, task) => sum + task.total, 0);
+  const loaded = activeUploadTasks.reduce((sum, task) => sum + task.loaded, 0);
   const overallPercent =
     activeUploads > 0 && total > 0 ? Math.round((loaded / total) * 100) : 0;
 

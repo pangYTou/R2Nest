@@ -409,6 +409,49 @@ describe("Main 重命名失败重试", () => {
   });
 });
 
+describe("Main 重命名重名拦截", () => {
+  test("当前目录已有同名文件 → 对话框内提示且不发起 MOVE", async () => {
+    mockFetchPath.mockResolvedValue([file, file2, folder]);
+    renderMain();
+    await waitFor(() => expect(screen.getByText("b.txt")).toBeInTheDocument());
+    fireEvent.click(screen.getByLabelText(translate("selectFileLabel", { name: "a.txt" })));
+    fireEvent.keyDown(window, { key: "F2" });
+    fireEvent.change(screen.getByLabelText(strings.name), {
+      target: { value: "b.txt" },
+    });
+    fireEvent.click(screen.getByText(strings.ok));
+    await waitFor(() =>
+      expect(screen.getByText(translate("nameExists"))).toBeInTheDocument()
+    );
+    expect(mockCopyPaste).not.toHaveBeenCalled();
+  });
+
+  test("服务端返回 412 冲突 → 保留对话框并内联提示，无重试", async () => {
+    const onNotify = vi.fn();
+    mockCopyPaste.mockRejectedValueOnce(
+      Object.assign(new Error(translate("nameExists")), { code: "NAME_EXISTS" })
+    );
+    renderMain({ kind: "folder", path: "" }, { onNotify });
+    await waitFor(() => expect(screen.getByText("a.txt")).toBeInTheDocument());
+    fireEvent.click(screen.getByLabelText(translate("selectFileLabel", { name: "a.txt" })));
+    fireEvent.keyDown(window, { key: "F2" });
+    fireEvent.change(screen.getByLabelText(strings.name), {
+      target: { value: "renamed.txt" },
+    });
+    fireEvent.click(screen.getByText(strings.ok));
+    await waitFor(() =>
+      expect(screen.getByText(translate("nameExists"))).toBeInTheDocument()
+    );
+    expect(screen.getByLabelText(strings.name)).toBeInTheDocument();
+    expect(mockCopyPaste).toHaveBeenCalledTimes(1);
+    expect(onNotify).not.toHaveBeenCalledWith(
+      translate("nameExists"),
+      "error",
+      expect.anything()
+    );
+  });
+});
+
 describe("Main 多选工具栏", () => {
   test("单选文件 → 下载走单文件；copy/cut/move/share 入口；rename 最后", async () => {
     renderMain();
@@ -505,6 +548,32 @@ describe("Main 空目录入口", () => {
     }
   });
 
+  test("取消文件选择后回收隐藏 input", async () => {
+    mockFetchPath.mockResolvedValue([]);
+    const orig = document.createElement.bind(document);
+    let picked: HTMLInputElement | null = null;
+    const spy = vi.spyOn(document, "createElement").mockImplementation((tag: string) => {
+      const el = orig(tag) as HTMLInputElement;
+      if (tag === "input") picked = el;
+      return el;
+    });
+    try {
+      renderMain();
+      const emptyBox = await waitFor(() => {
+        const hint = screen.getByText(strings.noFilesHint);
+        return hint.closest("div")!.parentElement as HTMLElement;
+      });
+      picked = null;
+      fireEvent.click(within(emptyBox).getByRole("button", { name: strings.upload }));
+      expect(picked).toBeTruthy();
+      expect(document.body.contains(picked!)).toBe(true);
+      picked!.oncancel?.(new Event("cancel") as any);
+      expect(document.body.contains(picked!)).toBe(false);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
   test("搜索无结果时展示清除搜索按钮", async () => {
     vi.useFakeTimers();
     try {
@@ -545,6 +614,33 @@ describe("Main 拖拽入文件夹", () => {
     );
   });
 
+  test("外部文件拖入文件夹避开队列中同名上传任务", async () => {
+    mockQueueTasks = [
+      {
+        id: "q1",
+        type: "upload",
+        status: "in-progress",
+        name: "drop.txt",
+        basedir: "docs/",
+        remoteKey: "docs/drop.txt",
+        loaded: 0,
+        total: 1,
+      } as TransferTask,
+    ];
+    renderMain();
+    await waitFor(() => expect(screen.getByText("docs")).toBeInTheDocument());
+    const dropped = new File(["x"], "drop.txt");
+    mockCollect.mockResolvedValue([dropped]);
+    const dt = { getData: () => "" } as unknown as DataTransfer;
+    fireEvent.drop(screen.getByText("docs"), { dataTransfer: dt });
+    await waitFor(() =>
+      expect(mockEnqueue).toHaveBeenCalledWith({
+        file: expect.objectContaining({ name: "drop (2).txt" }),
+        basedir: "docs/",
+      })
+    );
+  });
+
   test("内部拖拽仅自身时不动作", async () => {
     renderMain();
     await waitFor(() => expect(screen.getByText("docs")).toBeInTheDocument());
@@ -580,5 +676,36 @@ describe("Main 上传完成刷新列表", () => {
       );
     });
     await waitFor(() => expect(mockFetchPath.mock.calls.length).toBeGreaterThanOrEqual(2));
+  });
+
+  test("上传完成后清掉目标目录的计数缓存", async () => {
+    sessionStorage.setItem("flaredrive.folderCounts", JSON.stringify({ docs: 5 }));
+    const active = {
+      id: "t1",
+      type: "upload",
+      status: "in-progress",
+      name: "x.txt",
+      basedir: "docs/",
+      remoteKey: "docs/x.txt",
+      loaded: 0,
+      total: 1,
+    } as TransferTask;
+    mockQueueTasks = [active];
+    const { props, rerender } = renderMain();
+    await waitFor(() => expect(mockFetchPath).toHaveBeenCalledTimes(1));
+    mockQueueTasks = [{ ...active, status: "completed" }];
+    await act(async () => {
+      rerender(
+        <ClipboardProvider>
+          <Main {...props} />
+        </ClipboardProvider>
+      );
+    });
+    await waitFor(() => {
+      const cached = JSON.parse(
+        sessionStorage.getItem("flaredrive.folderCounts") || "{}"
+      ) as Record<string, number>;
+      expect(cached.docs).toBeUndefined();
+    });
   });
 });
