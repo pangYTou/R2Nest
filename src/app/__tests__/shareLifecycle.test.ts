@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 
 import {
   moveSharesForPath,
+  purgeExpiredShares,
   removeSharesForDeletedKeys,
 } from "../../../functions/_shareLifecycle";
 import { softDeleteKeys } from "../../../functions/api/trash";
@@ -78,5 +79,41 @@ describe("share lifecycle", () => {
     expect(results).toHaveLength(1);
     expect(bucket.has("secret.txt")).toBe(false);
     expect(bucket.has(`${SHARES_PREFIX}secret.json`)).toBe(false);
+  });
+
+  test("清理过期分享只删元数据，保留未过期/无期限/损坏记录和源文件", async () => {
+    const bucket = new InMemoryBucket();
+    bucket.seed([
+      { key: "a.txt", body: "A", contentType: "text/plain" },
+      share("expired", {
+        key: "a.txt",
+        expiresAt: "2000-01-01T00:00:00.000Z",
+      }),
+      share("boundary", {
+        key: "a.txt",
+        expiresAt: "2026-01-01T00:00:00.000Z",
+      }),
+      share("future", {
+        key: "a.txt",
+        expiresAt: "2999-01-01T00:00:00.000Z",
+      }),
+      share("never", { key: "a.txt" }),
+      share("invalid", { key: "a.txt", expiresAt: "not-a-date" }),
+      { key: `${SHARES_PREFIX}broken.json`, body: "{oops" },
+    ]);
+
+    const removed = await purgeExpiredShares(
+      bucket.asBucket(),
+      Date.parse("2026-01-01T00:00:00.000Z")
+    );
+
+    expect(removed).toBe(2);
+    expect(bucket.has(`${SHARES_PREFIX}expired.json`)).toBe(false);
+    expect(bucket.has(`${SHARES_PREFIX}boundary.json`)).toBe(false);
+    expect(bucket.has(`${SHARES_PREFIX}future.json`)).toBe(true);
+    expect(bucket.has(`${SHARES_PREFIX}never.json`)).toBe(true);
+    expect(bucket.has(`${SHARES_PREFIX}invalid.json`)).toBe(true);
+    expect(bucket.has(`${SHARES_PREFIX}broken.json`)).toBe(true);
+    expect(bucket.has("a.txt")).toBe(true);
   });
 });

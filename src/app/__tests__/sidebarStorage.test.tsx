@@ -1,13 +1,15 @@
 import { vi, type Mock } from "vitest";
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 import SidebarStorage from "../../SidebarStorage";
+import StorageCard from "../../StorageCard";
 import {
   authFetch,
   clearCredentials,
   setCredentials,
 } from "../auth";
 import { notifyStorageUsageChanged } from "../storageEvents";
+import { strings } from "../strings";
 import { TransferTask } from "../types";
 
 vi.mock("../auth", async (importOriginal) => {
@@ -107,6 +109,45 @@ describe("SidebarStorage", () => {
     act(() => {
       clearCredentials();
     });
+  });
+
+  test("设置页保存容量上限后侧栏用量立即同步", async () => {
+    let snapshot = {
+      usedBytes: 1_000_000_000,
+      reservedBytes: 0,
+      limitBytes: 1_000_000_000,
+      pendingOperations: 0,
+      failedOperations: 0,
+      incompleteUploads: 0,
+    };
+    mockAuthFetch.mockImplementation(async (_input, init) => {
+      if (init?.method === "PATCH") {
+        snapshot = { ...snapshot, ...JSON.parse(String(init.body)) };
+      }
+      return new Response(JSON.stringify(snapshot));
+    });
+
+    render(
+      <>
+        <SidebarStorage />
+        <StorageCard />
+      </>
+    );
+    const input = await screen.findByLabelText(strings.storageLimit);
+    await waitFor(() => expect(input).toHaveValue(1));
+    const save = screen.getByRole("button", { name: strings.save });
+    await waitFor(() => expect(save).toBeEnabled());
+    expect(
+      screen.getByText(/已用 1\.00 GB \/ 共 1\.00 GB/)
+    ).toBeInTheDocument();
+
+    fireEvent.change(input, { target: { value: "2" } });
+    fireEvent.click(save);
+    await waitFor(() =>
+      expect(
+        screen.getByText(/已用 1\.00 GB \/ 共 2\.00 GB/)
+      ).toBeInTheDocument()
+    );
   });
 
   test("存在暂停任务时，其它上传完成仍刷新用量", async () => {

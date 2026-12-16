@@ -9,6 +9,7 @@ import {
   Typography,
 } from "@mui/material";
 import { authFetch } from "./app/auth";
+import { notifyStorageUsageChanged } from "./app/storageEvents";
 import { strings, translate } from "./app/strings";
 
 type StorageStatus = {
@@ -28,7 +29,10 @@ export default function StorageCard() {
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
 
-  const load = async (patch?: Record<string, unknown>) => {
+  const load = async (
+    patch?: Record<string, unknown>,
+    syncSidebar = false
+  ) => {
     setBusy(true);
     setError("");
     setSaved(false);
@@ -48,6 +52,11 @@ export default function StorageCard() {
       setStatus(next);
       setLimit(next.limitBytes === null ? "" : String(next.limitBytes / GB));
       setSaved(Boolean(patch && "limitBytes" in patch));
+      if (syncSidebar) {
+        // 保存上限 / 重新统计 / 恢复等会改变存储状态，通知侧栏同步刷新，
+        // 不要等到整页刷新后才显示新的用量或上限。
+        notifyStorageUsageChanged();
+      }
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : String(failure));
     } finally {
@@ -150,16 +159,16 @@ export default function StorageCard() {
         <Button
           variant="contained"
           disabled={busy || !status || invalid}
-          onClick={() => void load({ limitBytes: bytes })}
+          onClick={() => void load({ limitBytes: bytes }, true)}
         >
           {strings.save}
         </Button>
-        <Button disabled={busy} onClick={() => void load()}>
+        <Button disabled={busy} onClick={() => void load(undefined, true)}>
           {strings.refresh}
         </Button>
         <Button
           disabled={busy || !status || status.pendingOperations > 0}
-          onClick={() => void load({ action: "recount" })}
+          onClick={() => void load({ action: "recount" }, true)}
         >
           {strings.storageRecount}
         </Button>
@@ -170,7 +179,7 @@ export default function StorageCard() {
               disabled={busy || status.pendingOperations > status.failedOperations}
               onClick={() => {
                 if (window.confirm(strings.storageRecoverConfirm)) {
-                  void load({ action: "recover" });
+                  void load({ action: "recover" }, true);
                 }
               }}
             >

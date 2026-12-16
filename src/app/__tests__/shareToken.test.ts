@@ -248,6 +248,49 @@ describe("shares API (POST/GET/DELETE /api/shares)", () => {
     expect(items[0].url).toBe(`${HOST}/share/tok-a`);
   });
 
+  test("listing shares purges expired records without touching active shares or files", async () => {
+    const bucket = new InMemoryBucket();
+    bucket.seed([{ key: "a.txt", body: "A" }]);
+    seedShare(bucket, "tok-old", {
+      key: "a.txt",
+      name: "a.txt",
+      expiresAt: "2000-01-01T00:00:00.000Z",
+    });
+    seedShare(bucket, "tok-live", {
+      key: "a.txt",
+      name: "a.txt",
+      expiresAt: "2999-01-01T00:00:00.000Z",
+    });
+
+    const response = await sharesList(
+      makeContext(new Request(`${HOST}/api/shares`, { headers: { Authorization: AUTH } }), sharesEnv(bucket))
+    );
+
+    expect(response.status).toBe(200);
+    const items = (await response.json()) as Array<{ token: string }>;
+    expect(items.map((item) => item.token)).toEqual(["tok-live"]);
+    expect(bucket.has(`${SHARES_PREFIX}tok-old.json`)).toBe(false);
+    expect(bucket.has(`${SHARES_PREFIX}tok-live.json`)).toBe(true);
+    expect(bucket.has("a.txt")).toBe(true);
+  });
+
+  test("creating a share purges expired records as well", async () => {
+    const bucket = new InMemoryBucket();
+    bucket.seed([{ key: "a.txt", body: "A" }]);
+    seedShare(bucket, "tok-old", {
+      key: "a.txt",
+      name: "a.txt",
+      expiresAt: "2000-01-01T00:00:00.000Z",
+    });
+
+    const response = await sharesCreate(
+      makeContext(jsonRequest("/api/shares", "POST", { key: "a.txt" }), sharesEnv(bucket))
+    );
+
+    expect(response.status).toBe(200);
+    expect(bucket.has(`${SHARES_PREFIX}tok-old.json`)).toBe(false);
+  });
+
   test("DELETE removes share metadata; missing token is 400", async () => {
     const bucket = new InMemoryBucket();
     seedShare(bucket, "tok-del", { key: "a.txt" });

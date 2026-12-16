@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { vi } from "vitest";
 import StorageCard from "../../StorageCard";
 import { authFetch } from "../auth";
+import { subscribeStorageUsageChanged } from "../storageEvents";
 import { strings } from "../strings";
 
 vi.mock("../auth", () => ({ authFetch: vi.fn() }));
@@ -40,6 +41,45 @@ test("rejects non-positive limits and can refresh/recount", async () => {
   await waitFor(() => expect(input).toHaveValue(1));
   fireEvent.click(screen.getByRole("button", { name: strings.storageRecount }));
   await waitFor(() => expect(JSON.parse(String(fetchMock.mock.calls.at(-1)![1]!.body))).toEqual({ action: "recount" }));
+});
+
+test("save, refresh and recount notify the sidebar to sync", async () => {
+  const listener = vi.fn();
+  const unsubscribe = subscribeStorageUsageChanged(listener);
+  render(<StorageCard />);
+  const input = await screen.findByLabelText(strings.storageLimit);
+  await waitFor(() => expect(input).toHaveValue(1));
+  expect(listener).not.toHaveBeenCalled();
+
+  fireEvent.click(screen.getByRole("button", { name: strings.refresh }));
+  await waitFor(() => expect(listener).toHaveBeenCalledTimes(1));
+
+  fireEvent.click(screen.getByRole("button", { name: strings.storageRecount }));
+  await waitFor(() => expect(listener).toHaveBeenCalledTimes(2));
+
+  fireEvent.change(input, { target: { value: "9.5" } });
+  fireEvent.click(screen.getByRole("button", { name: strings.save }));
+  await waitFor(() => expect(listener).toHaveBeenCalledTimes(3));
+
+  expect(JSON.parse(String(fetchMock.mock.calls.at(-1)![1]!.body))).toEqual({
+    limitBytes: 9_500_000_000,
+  });
+  unsubscribe();
+});
+
+test("a failed load does not notify the sidebar", async () => {
+  const listener = vi.fn();
+  const unsubscribe = subscribeStorageUsageChanged(listener);
+  fetchMock
+    .mockResolvedValueOnce(new Response(JSON.stringify(initial)))
+    .mockResolvedValueOnce(new Response("Storage unavailable", { status: 503 }));
+  render(<StorageCard />);
+  const input = await screen.findByLabelText(strings.storageLimit);
+  await waitFor(() => expect(input).toHaveValue(1));
+  fireEvent.click(screen.getByRole("button", { name: strings.refresh }));
+  await screen.findByText("Storage unavailable");
+  expect(listener).not.toHaveBeenCalled();
+  unsubscribe();
 });
 
 test("a load failure is visible and retry remains available", async () => {

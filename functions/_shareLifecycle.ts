@@ -40,6 +40,27 @@ async function readShare(
   }
 }
 
+/**
+ * 清理已过期的分享元数据（只删 share 记录，不碰它指向的文件）。
+ * Pages Functions 没有定时触发器，因此由调用方在分享列表/创建分享时惰性触发。
+ * 损坏或无法解析的记录保持原样，等待手动处理。
+ */
+export async function purgeExpiredShares(
+  bucket: R2Bucket,
+  now: number = Date.now()
+): Promise<number> {
+  let removed = 0;
+  for (const object of await listShareObjects(bucket)) {
+    const share = await readShare(bucket, object.key);
+    if (!share || typeof share.expiresAt !== "string") continue;
+    const expiresAt = Date.parse(share.expiresAt);
+    if (!Number.isFinite(expiresAt) || expiresAt > now) continue;
+    await bucket.delete(object.key);
+    removed += 1;
+  }
+  return removed;
+}
+
 /** 文件（或目录及其后代）被删除时撤销对应分享，避免同名文件复用旧链接。 */
 export async function removeSharesForDeletedKeys(
   bucket: R2Bucket,

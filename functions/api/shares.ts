@@ -1,4 +1,5 @@
 import { storageContext } from "../_storage";
+import { purgeExpiredShares } from "../_shareLifecycle";
 import {
   isCollectionObject,
   isInternalKey,
@@ -73,6 +74,7 @@ export const onRequestGet: PagesFunction<SharesEnv> = async (context) => {
   if (!verifyBasicAuth(request, env.WEBDAV_USERNAME, env.WEBDAV_PASSWORD)) {
     return textResponse("Unauthorized", 401);
   }
+  await purgeExpiredShares(env.BUCKET);
   return new Response(JSON.stringify(await readShares(env.BUCKET, request)), {
     headers: { "Content-Type": "application/json" },
   });
@@ -84,6 +86,8 @@ export const onRequestPost: PagesFunction<SharesEnv> = async (context) => {
   if (!verifyBasicAuth(request, env.WEBDAV_USERNAME, env.WEBDAV_PASSWORD)) {
     return textResponse("Unauthorized", 401);
   }
+  // 创建分享时也顺手清理旧记录，避免长期无人打开分享页时一直堆积。
+  await purgeExpiredShares(env.BUCKET);
 
   let body: {
     key?: string;
