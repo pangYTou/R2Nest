@@ -2,14 +2,24 @@ import { authFetch } from "./auth";
 import { translate } from "./strings";
 import { ShareInfo } from "./types";
 
+export interface CreateShareOptions {
+  /** 相对有效期（小时），与 expiresAt 二选一 */
+  expiresInHours?: number;
+  /** 绝对到期时间（ISO），与 expiresInHours 二选一 */
+  expiresAt?: string;
+  extractCode?: string;
+}
+
 export async function createShare(
   key: string,
-  expiresInHours?: number,
-  extractCode?: string
+  options: CreateShareOptions = {}
 ): Promise<ShareInfo> {
   const body: Record<string, unknown> = { key };
-  if (expiresInHours) body.expiresInHours = expiresInHours;
-  const code = extractCode?.trim();
+  if (options.expiresInHours !== undefined) {
+    body.expiresInHours = options.expiresInHours;
+  }
+  if (options.expiresAt !== undefined) body.expiresAt = options.expiresAt;
+  const code = options.extractCode?.trim();
   if (code) body.extractCode = code;
   const response = await authFetch("/api/shares", {
     method: "POST",
@@ -44,6 +54,42 @@ export function formatShareClipboard(share: ShareInfo): string {
     lines.push(translate("shareClipboardCode", { code: share.extractCode }));
   }
   return lines.join("\n");
+}
+
+/** 自定义有效期（日/时/分选择器）的可选上限与默认值。日包含 0，默认 0 日 0 时 1 分。 */
+export const CUSTOM_EXPIRY_LIMITS = { days: 30, hours: 23, minutes: 59 } as const;
+export const CUSTOM_EXPIRY_DEFAULT = { days: 0, hours: 0, minutes: 1 } as const;
+
+/** 日/时/分 → 总分钟数；越界、非整数或总时长为 0 时返回 null。 */
+export function customExpiryTotalMinutes(
+  days: number,
+  hours: number,
+  minutes: number
+): number | null {
+  if (![days, hours, minutes].every(Number.isInteger)) return null;
+  if (
+    days < 0 ||
+    days > CUSTOM_EXPIRY_LIMITS.days ||
+    hours < 0 ||
+    hours > CUSTOM_EXPIRY_LIMITS.hours ||
+    minutes < 0 ||
+    minutes > CUSTOM_EXPIRY_LIMITS.minutes
+  ) {
+    return null;
+  }
+  const total = days * 24 * 60 + hours * 60 + minutes;
+  return total > 0 ? total : null;
+}
+
+/** 日/时/分 → 绝对到期时间（ISO）；校验失败返回 null。 */
+export function customExpiryToIso(
+  days: number,
+  hours: number,
+  minutes: number,
+  now: number = Date.now()
+): string | null {
+  const total = customExpiryTotalMinutes(days, hours, minutes);
+  return total === null ? null : new Date(now + total * 60_000).toISOString();
 }
 
 export interface ShareExpiryView {

@@ -269,6 +269,73 @@ describe("shares API (POST/GET/DELETE /api/shares)", () => {
   });
 });
 
+describe("shares API 自定义到期时间与校验", () => {
+  async function createWith(body: Record<string, unknown>) {
+    const bucket = new InMemoryBucket();
+    bucket.seed([{ key: "a.txt", body: "A" }]);
+    const response = await sharesCreate(
+      makeContext(jsonRequest("/api/shares", "POST", { key: "a.txt", ...body }), sharesEnv(bucket))
+    );
+    return { bucket, response };
+  }
+
+  test("future expiresAt is accepted, stored and returned as ISO", async () => {
+    const target = new Date(Date.now() + 30 * 60 * 1000);
+    target.setMilliseconds(0);
+    const { bucket, response } = await createWith({ expiresAt: target.toISOString() });
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as { token: string; expiresAt: string };
+    expect(Date.parse(body.expiresAt)).toBe(target.getTime());
+    const meta = bucket.rawJson(`${SHARES_PREFIX}${body.token}.json`);
+    expect(meta?.expiresAt).toBe(target.toISOString());
+  });
+
+  test("past or malformed expiresAt is rejected", async () => {
+    const past = await createWith({
+      expiresAt: new Date(Date.now() - 60_000).toISOString(),
+    });
+    expect(past.response.status).toBe(400);
+    expect(await past.response.text()).toContain("必须晚于当前时间");
+
+    for (const expiresAt of ["not-a-date", "", 123]) {
+      const invalid = await createWith({ expiresAt });
+      expect(invalid.response.status).toBe(400);
+      expect(await invalid.response.text()).toContain("格式不正确");
+    }
+  });
+
+  test("expiresInHours must be a positive number within the max TTL", async () => {
+    for (const expiresInHours of [0, -1, "24", 87601]) {
+      const bad = await createWith({ expiresInHours });
+      expect(bad.response.status).toBe(400);
+    }
+    const max = await createWith({ expiresInHours: 87600 });
+    expect(max.response.status).toBe(200);
+    const over = await createWith({ expiresInHours: 87600.01 });
+    expect(over.response.status).toBe(400);
+    expect(await over.response.text()).toContain("不能超过 10 年");
+  });
+
+  test("expiresAt beyond the max TTL is rejected", async () => {
+    const tooFar = await createWith({
+      expiresAt: new Date(
+        Date.now() + 10 * 365 * 24 * 60 * 60 * 1000 + 24 * 60 * 60 * 1000
+      ).toISOString(),
+    });
+    expect(tooFar.response.status).toBe(400);
+    expect(await tooFar.response.text()).toContain("不能超过 10 年");
+  });
+
+  test("expiresInHours and expiresAt cannot be combined", async () => {
+    const both = await createWith({
+      expiresInHours: 24,
+      expiresAt: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+    });
+    expect(both.response.status).toBe(400);
+    expect(await both.response.text()).toContain("二选一");
+  });
+});
+
 describe("share landing page (GET default)", () => {
   test("renders meta, preview link and download link", async () => {
     const bucket = new InMemoryBucket();

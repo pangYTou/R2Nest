@@ -1,5 +1,14 @@
 import { vi } from "vitest";
-import { createShare, formatShareClipboard, formatShareCountdown, listShares, revokeShare, shareExpiryView } from "../share";
+import {
+  createShare,
+  customExpiryToIso,
+  customExpiryTotalMinutes,
+  formatShareClipboard,
+  formatShareCountdown,
+  listShares,
+  revokeShare,
+  shareExpiryView,
+} from "../share";
 import { authFetch } from "../auth";
 
 import { asAuthFetchMock } from "../testUtils";
@@ -25,14 +34,44 @@ describe("share / createShare", () => {
 
   test("携带过期时间与提取码（trim）", async () => {
     mockAuthFetch.mockOk({ token: "t" });
-    await createShare("a.txt", 12, " 1234 ");
+    await createShare("a.txt", { expiresInHours: 12, extractCode: " 1234 " });
     const [, init] = mockAuthFetch.mock.calls[0];
     expect(JSON.parse(init.body)).toEqual({ key: "a.txt", expiresInHours: 12, extractCode: "1234" });
+  });
+
+  test("自定义到期时间以 expiresAt 绝对时间传入", async () => {
+    mockAuthFetch.mockOk({ token: "t" });
+    await createShare("a.txt", { expiresAt: "2026-01-02T03:04:00.000Z", extractCode: "  " });
+    const [, init] = mockAuthFetch.mock.calls[0];
+    expect(JSON.parse(init.body)).toEqual({
+      key: "a.txt",
+      expiresAt: "2026-01-02T03:04:00.000Z",
+    });
   });
 
   test("失败抛出响应文本", async () => {
     mockAuthFetch.mockError(400, "bad");
     await expect(createShare("a.txt")).rejects.toThrow("bad");
+  });
+});
+
+describe("share / 自定义有效期（日/时/分）", () => {
+  test("总分钟数：默认 1 分钟、上限与非法值", () => {
+    expect(customExpiryTotalMinutes(0, 0, 1)).toBe(1);
+    expect(customExpiryTotalMinutes(30, 23, 59)).toBe(30 * 24 * 60 + 23 * 60 + 59);
+    expect(customExpiryTotalMinutes(0, 0, 0)).toBeNull();
+    expect(customExpiryTotalMinutes(-1, 0, 0)).toBeNull();
+    expect(customExpiryTotalMinutes(31, 0, 0)).toBeNull();
+    expect(customExpiryTotalMinutes(0, 24, 0)).toBeNull();
+    expect(customExpiryTotalMinutes(0, 0, 60)).toBeNull();
+    expect(customExpiryTotalMinutes(1.5, 0, 0)).toBeNull();
+  });
+
+  test("customExpiryToIso 从 now 起加总分钟数，非法值返回 null", () => {
+    const now = Date.parse("2026-01-01T00:00:00.000Z");
+    expect(customExpiryToIso(0, 0, 1, now)).toBe("2026-01-01T00:01:00.000Z");
+    expect(customExpiryToIso(1, 2, 3, now)).toBe("2026-01-02T02:03:00.000Z");
+    expect(customExpiryToIso(0, 0, 0, now)).toBeNull();
   });
 });
 

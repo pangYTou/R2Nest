@@ -20,6 +20,16 @@ const mockCreateShare = createShare as unknown as Mock;
 const mockListShares = listShares as unknown as Mock;
 const mockRevokeShare = revokeShare as unknown as Mock;
 
+function selectExpiry(optionName: string) {
+  fireEvent.mouseDown(screen.getByRole("combobox", { name: strings.expiry }));
+  fireEvent.click(screen.getByRole("option", { name: optionName }));
+}
+
+function selectUnit(unitName: string, optionName: string) {
+  fireEvent.mouseDown(screen.getByRole("combobox", { name: unitName }));
+  fireEvent.click(screen.getByRole("option", { name: optionName }));
+}
+
 const file: FileItem = {
   key: "a.txt",
   name: "a.txt",
@@ -56,7 +66,7 @@ describe("ShareDialog", () => {
 
     await waitFor(() => expect(screen.getByText(share.url)).toBeInTheDocument());
     fireEvent.click(screen.getByText(strings.createShareLink));
-    await waitFor(() => expect(mockCreateShare).toHaveBeenCalledWith("a.txt", undefined, undefined));
+    await waitFor(() => expect(mockCreateShare).toHaveBeenCalledWith("a.txt", {}));
     await waitFor(() =>
       expect(onNotify).toHaveBeenCalledWith(translate("shareLinkCreated"), "success")
     );
@@ -119,15 +129,119 @@ describe("ShareDialog", () => {
     const onNotify = vi.fn();
     render(<ShareDialog open file={file} onClose={vi.fn()} onNotify={onNotify} />);
     await screen.findByText(share.url);
-    fireEvent.mouseDown(screen.getByRole("combobox"));
-    fireEvent.click(screen.getByText(strings.apiExpiry1d));
+    selectExpiry(strings.apiExpiry1d);
     fireEvent.change(screen.getByLabelText(strings.extractCodeOptional), {
       target: { value: "abcd" },
     });
     fireEvent.click(screen.getByText(strings.createShareLink));
     await waitFor(() =>
-      expect(mockCreateShare).toHaveBeenCalledWith("a.txt", 24, "abcd")
+      expect(mockCreateShare).toHaveBeenCalledWith("a.txt", {
+        expiresInHours: 24,
+        extractCode: "abcd",
+      })
     );
+  });
+
+  test("自定义默认 0 日 0 时 1 分，并按该时长传 expiresAt", async () => {
+    mockCreateShare.mockResolvedValue({ ...share, token: "tok4" });
+    render(<ShareDialog open file={file} onClose={vi.fn()} onNotify={vi.fn()} />);
+    await screen.findByText(share.url);
+    selectExpiry(strings.apiExpiryCustom);
+    expect(screen.getByRole("combobox", { name: strings.expiryDay })).toHaveTextContent("0");
+    expect(screen.getByRole("combobox", { name: strings.expiryHour })).toHaveTextContent("0");
+    expect(screen.getByRole("combobox", { name: strings.expiryMinute })).toHaveTextContent("1");
+
+    const clickedAt = Date.now();
+    fireEvent.click(screen.getByText(strings.createShareLink));
+    await waitFor(() => expect(mockCreateShare).toHaveBeenCalled());
+    const options = mockCreateShare.mock.calls[0][1] as { expiresAt: string };
+    const expires = Date.parse(options.expiresAt);
+    expect(expires).toBeGreaterThanOrEqual(clickedAt + 60_000);
+    expect(expires).toBeLessThanOrEqual(Date.now() + 60_000);
+  });
+
+  test("自定义单位下拉菜单紧凑并从选择框下方展开", async () => {
+    render(<ShareDialog open file={file} onClose={vi.fn()} onNotify={vi.fn()} />);
+    await screen.findByText(share.url);
+    selectExpiry(strings.apiExpiryCustom);
+    await waitFor(() => expect(screen.queryByRole("listbox")).not.toBeInTheDocument());
+    fireEvent.mouseDown(screen.getByRole("combobox", { name: strings.expiryDay }));
+    const menuPaper = document.querySelector(".MuiMenu-paper") as HTMLElement;
+    const styles = getComputedStyle(menuPaper);
+    expect(styles.maxHeight).toBe("240px");
+    expect(styles.width).toBe("88px");
+    const options = screen.getAllByRole("option");
+    expect(options).toHaveLength(31);
+    expect(options[0]).toHaveTextContent("0");
+    expect(options[30]).toHaveTextContent("30");
+    expect(getComputedStyle(options[0]).minHeight).toBe("32px");
+    expect(getComputedStyle(options[0]).fontSize).toBe("0.875rem");
+  });
+
+  test("自定义 0 日 0 时 0 分禁止创建，调整后恢复", async () => {
+    mockCreateShare.mockResolvedValue({ ...share, token: "tok5" });
+    render(<ShareDialog open file={file} onClose={vi.fn()} onNotify={vi.fn()} />);
+    await screen.findByText(share.url);
+    selectExpiry(strings.apiExpiryCustom);
+    selectUnit(strings.expiryMinute, "0");
+
+    const createButton = () => screen.getByRole("button", { name: strings.createShareLink });
+    expect(screen.getByText(strings.expiryDurationInvalid)).toBeInTheDocument();
+    expect(createButton()).toBeDisabled();
+    fireEvent.click(createButton());
+    expect(mockCreateShare).not.toHaveBeenCalled();
+
+    selectUnit(strings.expiryDay, "1");
+    expect(screen.queryByText(strings.expiryDurationInvalid)).not.toBeInTheDocument();
+    expect(createButton()).not.toBeDisabled();
+
+    selectUnit(strings.expiryHour, "2");
+    selectUnit(strings.expiryMinute, "3");
+    const clickedAt = Date.now();
+    fireEvent.click(createButton());
+    await waitFor(() => expect(mockCreateShare).toHaveBeenCalled());
+    const options = mockCreateShare.mock.calls[0][1] as { expiresAt: string };
+    const expectedMs = (1 * 24 * 60 + 2 * 60 + 3) * 60_000;
+    expect(Date.parse(options.expiresAt)).toBeGreaterThanOrEqual(clickedAt + expectedMs);
+    expect(Date.parse(options.expiresAt)).toBeLessThanOrEqual(Date.now() + expectedMs);
+  });
+
+  test("每次打开分享面板都重置为默认值", async () => {
+    const onClose = vi.fn();
+    const onNotify = vi.fn();
+    const { rerender } = render(
+      <ShareDialog open file={file} onClose={onClose} onNotify={onNotify} />
+    );
+    await screen.findByText(share.url);
+    selectExpiry(strings.apiExpiryCustom);
+    selectUnit(strings.expiryDay, "2");
+    fireEvent.change(screen.getByLabelText(strings.extractCodeOptional), {
+      target: { value: "abcd" },
+    });
+    expect(screen.getByRole("combobox", { name: strings.expiryDay })).toHaveTextContent("2");
+
+    rerender(<ShareDialog open={false} file={file} onClose={onClose} onNotify={onNotify} />);
+    rerender(<ShareDialog open file={file} onClose={onClose} onNotify={onNotify} />);
+
+    expect(screen.getByRole("combobox", { name: strings.expiry })).toHaveTextContent(
+      strings.apiNever
+    );
+    expect(screen.getByLabelText(strings.extractCodeOptional)).toHaveValue("");
+    selectExpiry(strings.apiExpiryCustom);
+    expect(screen.getByRole("combobox", { name: strings.expiryDay })).toHaveTextContent("0");
+    expect(screen.getByRole("combobox", { name: strings.expiryHour })).toHaveTextContent("0");
+    expect(screen.getByRole("combobox", { name: strings.expiryMinute })).toHaveTextContent("1");
+  });
+
+  test("关闭退场期间文件名仍保留在标题里", async () => {
+    const onClose = vi.fn();
+    const onNotify = vi.fn();
+    const { rerender } = render(
+      <ShareDialog open file={file} onClose={onClose} onNotify={onNotify} />
+    );
+    await screen.findByText(share.url);
+    rerender(<ShareDialog open={false} file={file} onClose={onClose} onNotify={onNotify} />);
+    expect(screen.getByText(translate("shareOf", { name: file.name }))).toBeInTheDocument();
   });
 
   test("revoke failure notifies and reloads", async () => {
@@ -154,6 +268,16 @@ describe("ShareDialog", () => {
     expect(screen.getByText(strings.shareNeverExpires)).toBeInTheDocument();
     const urgentChip = await screen.findByText(translate("shareExpiresIn", { time: "3 小时" }));
     expect(urgentChip.closest(".MuiChip-root")).toHaveClass("MuiChip-colorWarning");
+  });
+
+  test("内容区顶部留白，避免悬浮 label 被 DialogContent 裁切", async () => {
+    render(<ShareDialog open file={file} onClose={vi.fn()} onNotify={vi.fn()} />);
+    await screen.findByText(share.url);
+    const content = document.querySelector(".MuiDialogContent-root") as HTMLElement;
+    // MUI v7 对 DialogTitle + DialogContent 会把 padding-top 置 0；外框 label 向上
+    // 伸出约 9px，顶部留白不足时会被 overflow-y:auto 裁掉一半。
+    const stack = content.firstElementChild as HTMLElement;
+    expect(parseFloat(getComputedStyle(stack).paddingTop)).toBeGreaterThanOrEqual(9);
   });
 
   test("每个分享带二维码入口且弹层渲染 dataURL 图片", async () => {

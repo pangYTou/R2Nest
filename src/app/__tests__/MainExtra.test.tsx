@@ -26,6 +26,17 @@ import { moveToTrash, restoreTrash } from "../trash";
 import { strings, translate } from "../strings";
 import type { TransferTask } from "../types";
 
+type ShareDialogProbeProps = {
+  open: boolean;
+  file: { key: string; name: string } | null;
+  onClose: () => void;
+  onExited?: () => void;
+};
+const shareDialogProps = vi.hoisted(() => ({
+  current: null as ShareDialogProbeProps | null,
+}));
+const getShareDialogProps = () => shareDialogProps.current;
+
 vi.mock("../auth", () => ({
   useAuth: vi.fn(),
   authFetch: vi.fn(),
@@ -58,7 +69,13 @@ vi.mock("../trash", () => ({
 }));
 
 vi.mock("../../PreviewDialog", () => ({ __esModule: true, default: () => null }));
-vi.mock("../../ShareDialog", () => ({ __esModule: true, default: () => null }));
+vi.mock("../../ShareDialog", () => ({
+  __esModule: true,
+  default: (props: ShareDialogProbeProps) => {
+    shareDialogProps.current = props;
+    return null;
+  },
+}));
 vi.mock("../../TrashView", () => ({ __esModule: true, default: () => <div>trash-stub</div> }));
 vi.mock("../../SharesView", () => ({ __esModule: true, default: () => <div>shares-stub</div> }));
 vi.mock("../../SettingsView", () => ({ __esModule: true, default: () => <div>settings-stub</div> }));
@@ -295,6 +312,23 @@ describe("Main 上下文菜单动作", () => {
       expect(screen.getByText(translate("confirmDeleteMsg", { count: 1 }))).toBeInTheDocument()
     );
     fireEvent.click(screen.getByText(strings.cancel));
+  });
+
+  test("分享面板关闭时保留文件到退场结束再清理，避免标题提前变空", async () => {
+    shareDialogProps.current = null;
+    renderMain();
+    await waitFor(() => expect(screen.getByText("a.txt")).toBeInTheDocument());
+    fireEvent.click(screen.getByLabelText(translate("fileActionsLabel", { name: "a.txt" })));
+    fireEvent.click(screen.getByRole("menuitem", { name: strings.share }));
+    await waitFor(() => expect(getShareDialogProps()?.open).toBe(true));
+    expect(getShareDialogProps()?.file).toMatchObject({ key: "a.txt" });
+
+    act(() => getShareDialogProps()?.onClose());
+    expect(getShareDialogProps()?.open).toBe(false);
+    expect(getShareDialogProps()?.file).toMatchObject({ key: "a.txt" });
+
+    act(() => getShareDialogProps()?.onExited?.());
+    expect(getShareDialogProps()?.file).toBeNull();
   });
 
 });

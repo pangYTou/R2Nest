@@ -13,6 +13,9 @@ interface SharesEnv {
 }
 
 const SHARES_PREFIX = "_$flaredrive$/shares/";
+/** 分享有效期上限：10 年（前端 src/app/share.ts 同步校验）。 */
+const MAX_SHARE_TTL_MS = 10 * 365 * 24 * 60 * 60 * 1000;
+const HOUR_MS = 60 * 60 * 1000;
 
 function basename(key: string) {
   return key.replace(/\/$/, "").split("/").pop() ?? "";
@@ -82,7 +85,12 @@ export const onRequestPost: PagesFunction<SharesEnv> = async (context) => {
     return textResponse("Unauthorized", 401);
   }
 
-  let body: { key?: string; expiresInHours?: number; extractCode?: string };
+  let body: {
+    key?: string;
+    expiresInHours?: unknown;
+    expiresAt?: unknown;
+    extractCode?: string;
+  };
   try {
     body = await request.json();
   } catch {
@@ -111,10 +119,44 @@ export const onRequestPost: PagesFunction<SharesEnv> = async (context) => {
     typeof crypto.randomUUID === "function"
       ? crypto.randomUUID().replace(/-/g, "")
       : Math.random().toString(36).slice(2) + Date.now().toString(36);
-  const expiresInHours = Number(body.expiresInHours);
-  const expiresAt = expiresInHours
-    ? new Date(Date.now() + expiresInHours * 60 * 60 * 1000).toISOString()
-    : null;
+  const now = Date.now();
+  const hasHours = body.expiresInHours !== undefined && body.expiresInHours !== null;
+  const hasExpiresAt = body.expiresAt !== undefined && body.expiresAt !== null;
+  if (hasHours && hasExpiresAt) {
+    return new Response("expiresInHours 与 expiresAt 只能二选一", { status: 400 });
+  }
+
+  let expiresAt: string | null = null;
+  if (hasHours) {
+    if (
+      typeof body.expiresInHours !== "number" ||
+      !Number.isFinite(body.expiresInHours) ||
+      body.expiresInHours <= 0
+    ) {
+      return new Response("有效期必须大于 0", { status: 400 });
+    }
+    const ttlMs = body.expiresInHours * HOUR_MS;
+    if (!Number.isFinite(ttlMs) || ttlMs > MAX_SHARE_TTL_MS) {
+      return new Response("有效期不能超过 10 年", { status: 400 });
+    }
+    expiresAt = new Date(now + ttlMs).toISOString();
+  } else if (hasExpiresAt) {
+    if (typeof body.expiresAt !== "string") {
+      return new Response("到期时间格式不正确", { status: 400 });
+    }
+    const timestamp = new Date(body.expiresAt).getTime();
+    if (!Number.isFinite(timestamp)) {
+      return new Response("到期时间格式不正确", { status: 400 });
+    }
+    if (timestamp <= now) {
+      return new Response("到期时间必须晚于当前时间", { status: 400 });
+    }
+    if (timestamp - now > MAX_SHARE_TTL_MS) {
+      return new Response("有效期不能超过 10 年", { status: 400 });
+    }
+    expiresAt = new Date(timestamp).toISOString();
+  }
+
   const createdAt = new Date().toISOString();
   const name = basename(key);
   const extractCode = String(body.extractCode || "").trim().slice(0, 32);

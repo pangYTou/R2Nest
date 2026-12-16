@@ -101,11 +101,21 @@ function Main({
   } | null>(null);
   const [renameTarget, setRenameTarget] = useState<FileItem | null>(null);
   const [shareTarget, setShareTarget] = useState<FileItem | null>(null);
+  const [shareOpen, setShareOpen] = useState(false);
+  const shareOpenRef = useRef(shareOpen);
+  shareOpenRef.current = shareOpen;
   const [detailsFile, setDetailsFile] = useState<FileItem | null>(null);
   const [previewFile, setPreviewFile] = useState<FileItem | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<string[] | null>(null);
   const [moveTarget, setMoveTarget] = useState<string[] | null>(null);
   const lastFolderPath = useRef("");
+
+  // 分享面板的 open 与 file 分开：关闭时只关面板、保留 file 直到退场动画结束，
+  // 避免标题里的文件名先于面板消失。
+  const openShareDialog = (file: FileItem) => {
+    setShareTarget(file);
+    setShareOpen(true);
+  };
 
   // 跨 hook 的桥接：useFolderListing 在选择/计数 hook 之前声明，
   // 通过 ref 转发其回调到后声明的 setter。
@@ -325,7 +335,7 @@ function Main({
         } else if (action === "delete") {
           window.setTimeout(() => setConfirmDelete([file.key]), 50);
         } else if (action === "share") {
-          window.setTimeout(() => setShareTarget(file), 50);
+          window.setTimeout(() => openShareDialog(file), 50);
         } else if (action === "copy") {
           copyToClipboard([file.key]);
           onNotify(translate("copiedToClipboard"), "success");
@@ -539,7 +549,7 @@ function Main({
                 onOpenMenu={handleOpenMenu}
                 onDropOnFolder={handleDropOnFolder}
                 onDownload={handleDownload}
-                onShareFile={(file) => setShareTarget(file)}
+                onShareFile={(file) => openShareDialog(file)}
                 onDeleteFile={(file) => setConfirmDelete([file.key])}
                 emptyMessage={emptyMessage}
               />
@@ -604,7 +614,7 @@ function Main({
         onNotify={onNotify}
         onShare={(file) => {
           setDetailsFile(null);
-          setShareTarget(file);
+          openShareDialog(file);
         }}
         onRename={(file) => {
           setDetailsFile(null);
@@ -621,9 +631,12 @@ function Main({
       />
 
       <ShareDialog
-        open={Boolean(shareTarget)}
+        open={shareOpen}
         file={shareTarget}
-        onClose={() => setShareTarget(null)}
+        onClose={() => setShareOpen(false)}
+        onExited={() => {
+          if (!shareOpenRef.current) setShareTarget(null);
+        }}
         onNotify={onNotify}
       />
 
@@ -667,7 +680,7 @@ function Main({
           onClose={() => setPreviewFile(null)}
           onNotify={onNotify}
           onShare={() => {
-            if (previewFile) setShareTarget(previewFile);
+            if (previewFile) openShareDialog(previewFile);
           }}
           onRename={() => {
             if (previewFile) {
@@ -743,7 +756,7 @@ function Main({
         onShare={() => {
           if (selectedKeys.length !== 1) return;
           const file = files.find((item) => item.key === selectedKeys[0]);
-          if (file) setShareTarget(file);
+          if (file) openShareDialog(file);
         }}
         onCopy={() => {
           copyToClipboard(selectedKeys);

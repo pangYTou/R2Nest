@@ -126,140 +126,12 @@ function PathBar({
         flexShrink: 0,
       }}
     >
-      <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
-        <IconButton
-          size="small"
-          aria-label={strings.goUp}
-          disabled={atRoot}
-          onClick={() =>
-            onNavigate(
-              parts.slice(0, -1).join("/") + (parts.length > 1 ? "/" : "")
-            )
-          }
-          sx={{
-            visibility: atRoot ? "hidden" : "visible",
-            opacity: atRoot ? 0 : 1,
-            pointerEvents: atRoot ? "none" : "auto",
-          }}
-        >
-          <ArrowBackIcon fontSize="small" />
-        </IconButton>
-        <Breadcrumbs
-          separator="›"
-          sx={{
-            flexGrow: 1,
-            minWidth: 0,
-            "& .MuiTypography-root": {
-              fontWeight: 600,
-              fontSize: { xs: "0.8rem", sm: "0.85rem" },
-            },
-            "& .MuiLink-root": {
-              fontWeight: 500,
-              fontSize: { xs: "0.8rem", sm: "0.85rem" },
-            },
-          }}
-        >
-          {parts.length === 0 ? (
-            <Typography color="text.primary">{strings.allFiles}</Typography>
-          ) : (
-            <Link component="button" onClick={() => onNavigate("")}>
-              {strings.allFiles}
-            </Link>
-          )}
-          {parts.map((part, index) =>
-            index === parts.length - 1 ? (
-              <Typography key={index} color="text.primary">
-                {part}
-              </Typography>
-            ) : (
-              <Link
-                key={index}
-                component="button"
-                onClick={() =>
-                  onNavigate(parts.slice(0, index + 1).join("/") + "/")
-                }
-              >
-                {part}
-              </Link>
-            )
-          )}
-        </Breadcrumbs>
-        <Box
-          sx={{
-            display: "flex",
-            alignItems: "center",
-            gap: 0.5,
-            flexShrink: 0,
-          }}
-        >
-          <Tooltip title={strings.sort}>
-            <IconButton
-              size="small"
-              aria-label={strings.sort}
-              onClick={(event) => setSortAnchor(event.currentTarget)}
-              sx={{ display: { xs: "inline-flex", sm: "none" } }}
-            >
-              <SortIcon fontSize="small" />
-            </IconButton>
-          </Tooltip>
-          <Button
-            size="small"
-            color="inherit"
-            startIcon={<SortIcon fontSize="small" />}
-            endIcon={<ArrowDropDownIcon fontSize="small" />}
-            onClick={(event) => setSortAnchor(event.currentTarget)}
-            sx={{
-              display: { xs: "none", sm: "inline-flex" },
-              color: "text.secondary",
-              whiteSpace: "nowrap",
-            }}
-          >
-            {sortLabel}
-          </Button>
-          <ToggleButtonGroup
-            exclusive
-            size="small"
-            value={view}
-            onChange={(_, value: ViewMode | null) => {
-              if (value) onViewChange(value);
-            }}
-            aria-label={strings.switchView}
-            sx={{
-              border: "1px solid",
-              borderColor: "divider",
-              borderRadius: 1.5,
-              backgroundColor: "background.paper",
-              "& .MuiToggleButton-root": {
-                border: 0,
-                px: 1,
-                py: 0.25,
-                minHeight: 28,
-                color: "text.secondary",
-                "&.Mui-selected": {
-                  color: "primary.main",
-                  backgroundColor: "action.selected",
-                },
-              },
-            }}
-          >
-            <ToggleButton value="grid" aria-label={strings.gridView}>
-              <GridViewIcon fontSize="small" />
-            </ToggleButton>
-            <ToggleButton value="list" aria-label={strings.listView}>
-              <ViewListIcon fontSize="small" />
-            </ToggleButton>
-          </ToggleButtonGroup>
-        </Box>
-      </Box>
-      {sortMenu}
-
       <Box
         sx={{
           display: "flex",
           alignItems: "flex-end",
           justifyContent: "space-between",
           gap: 2,
-          mt: 1,
         }}
       >
         <Box sx={{ minWidth: 0 }}>
@@ -373,6 +245,131 @@ function PathBar({
           </IconButton>
         )}
       </Box>
+
+      <Box sx={{ display: "flex", alignItems: "center", gap: 0.5, mt: 1 }}>
+        <IconButton
+          size="small"
+          aria-label={strings.goUp}
+          disabled={atRoot}
+          onClick={() =>
+            onNavigate(
+              parts.slice(0, -1).join("/") + (parts.length > 1 ? "/" : "")
+            )
+          }
+          sx={{
+            visibility: atRoot ? "hidden" : "visible",
+            opacity: atRoot ? 0 : 1,
+            pointerEvents: atRoot ? "none" : "auto",
+          }}
+        >
+          <ArrowBackIcon fontSize="small" />
+        </IconButton>
+        <Breadcrumbs
+          separator="›"
+          sx={{
+            flexGrow: 1,
+            minWidth: 0,
+            "& .MuiTypography-root": {
+              fontWeight: 600,
+              fontSize: { xs: "0.8rem", sm: "0.85rem" },
+            },
+            "& .MuiLink-root": {
+              fontWeight: 500,
+              fontSize: { xs: "0.8rem", sm: "0.85rem" },
+            },
+          }}
+        >
+          {parts.length > 0 && (
+            <Link component="button" onClick={() => onNavigate("")}>
+              {strings.allFiles}
+            </Link>
+          )}
+          {parts.map((part, index) =>
+            index === parts.length - 1 ? (
+              <Typography key={index} color="text.primary">
+                {part}
+              </Typography>
+            ) : (
+              <Link
+                key={index}
+                component="button"
+                onClick={() =>
+                  onNavigate(parts.slice(0, index + 1).join("/") + "/")
+                }
+              >
+                {part}
+              </Link>
+            )
+          )}
+        </Breadcrumbs>
+        <Box
+          sx={{
+            display: "flex",
+            alignItems: "center",
+            gap: 0.5,
+            flexShrink: 0,
+          }}
+        >
+          <Tooltip title={strings.sort}>
+            <IconButton
+              size="small"
+              aria-label={strings.sort}
+              onClick={(event) => setSortAnchor(event.currentTarget)}
+              sx={{ display: { xs: "inline-flex", sm: "none" } }}
+            >
+              <SortIcon fontSize="small" />
+            </IconButton>
+          </Tooltip>
+          <Button
+            size="small"
+            color="inherit"
+            startIcon={<SortIcon fontSize="small" />}
+            endIcon={<ArrowDropDownIcon fontSize="small" />}
+            onClick={(event) => setSortAnchor(event.currentTarget)}
+            sx={{
+              display: { xs: "none", sm: "inline-flex" },
+              color: "text.secondary",
+              whiteSpace: "nowrap",
+            }}
+          >
+            {sortLabel}
+          </Button>
+          <ToggleButtonGroup
+            exclusive
+            size="small"
+            value={view}
+            onChange={(_, value: ViewMode | null) => {
+              if (value) onViewChange(value);
+            }}
+            aria-label={strings.switchView}
+            sx={{
+              border: "1px solid",
+              borderColor: "divider",
+              borderRadius: 1.5,
+              backgroundColor: "background.paper",
+              "& .MuiToggleButton-root": {
+                border: 0,
+                px: 1,
+                py: 0.25,
+                minHeight: 28,
+                color: "text.secondary",
+                "&.Mui-selected": {
+                  color: "primary.main",
+                  backgroundColor: "action.selected",
+                },
+              },
+            }}
+          >
+            <ToggleButton value="grid" aria-label={strings.gridView}>
+              <GridViewIcon fontSize="small" />
+            </ToggleButton>
+            <ToggleButton value="list" aria-label={strings.listView}>
+              <ViewListIcon fontSize="small" />
+            </ToggleButton>
+          </ToggleButtonGroup>
+        </Box>
+      </Box>
+      {sortMenu}
 
       {searchQuery && (
         <Box
