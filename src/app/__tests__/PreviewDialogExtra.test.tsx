@@ -213,6 +213,33 @@ describe("PreviewDialog 视频倍速", () => {
     expect(screen.getByText("1x")).toBeInTheDocument();
     expect(videoEl.playbackRate).toBe(1);
   });
+
+  test("竖屏视频被约束在可收缩的舞台内，按比例完整显示", async () => {
+    mockAuthFetch.mockResolvedValue(blobFetch("video/mp4"));
+    const video: FileItem = {
+      ...img,
+      key: "portrait.mp4",
+      name: "portrait.mp4",
+      contentType: "video/mp4",
+    };
+    renderPreview(video);
+    await waitFor(() => expect(document.querySelector("video")).toBeTruthy());
+    const videoEl = document.querySelector("video") as HTMLVideoElement;
+    const stage = videoEl.parentElement!;
+    const column = stage.parentElement!;
+
+    expect(videoEl.style.width).toBe("auto");
+    expect(videoEl.style.height).toBe("auto");
+    expect(videoEl.style.maxWidth).toBe("100%");
+    expect(videoEl.style.maxHeight).toBe("100%");
+    expect(videoEl.style.objectFit).toBe("contain");
+
+    // 舞台必须能收缩并把确定的高度传给 video，否则 maxHeight: 100% 不生效。
+    expect(getComputedStyle(stage).display).toBe("flex");
+    expect(parseFloat(getComputedStyle(stage).minHeight)).toBe(0);
+    expect(getComputedStyle(stage).overflow).toBe("hidden");
+    expect(parseFloat(getComputedStyle(column).minHeight)).toBe(0);
+  });
 });
 
 describe("PreviewDialog 翻页 pager", () => {

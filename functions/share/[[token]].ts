@@ -319,7 +319,7 @@ function renderLandingPage(options: LandingPage) {
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>${name} · ${t.title}</title>
-  <link rel="icon" href="/favicon.png" />
+  <link rel="icon" href="/favicon.png?v=nest-cradle" />
   <style>${PAGE_CSS}
   .card.browser { width: min(1200px, 100%); max-width: 1200px; }
   .browser .preview iframe { height: 75vh; }
@@ -332,7 +332,7 @@ function renderLandingPage(options: LandingPage) {
 </head>
 <body>
   <main class="card${showPaste ? " paste" : ""}${options.navigation !== undefined || options.directory !== undefined ? " browser" : ""}">
-    <header class="bmark"><img src="/favicon.png" alt="" width="20" height="20">R2Nest</header>
+    <header class="bmark"><img src="/favicon.png?v=nest-cradle" alt="" width="20" height="20">R2Nest</header>
     ${options.navigation || ""}
     <span class="badge">${escapeHtml(badge)}</span>
     <h1>${name}</h1>
@@ -361,12 +361,12 @@ function extractForm(error: string | undefined, action: string, lang: Lang) {
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>${t.formTitle} · R2Nest</title>
-  <link rel="icon" href="/favicon.png" />
+  <link rel="icon" href="/favicon.png?v=nest-cradle" />
   <style>${PAGE_CSS}</style>
 </head>
 <body>
   <form class="card" method="post" action="${escapeHtml(action)}">
-    <header class="bmark"><img src="/favicon.png" alt="" width="20" height="20">R2Nest</header>
+    <header class="bmark"><img src="/favicon.png?v=nest-cradle" alt="" width="20" height="20">R2Nest</header>
     <h1>${t.formTitle}</h1>
     ${message}
     <input name="code" type="text" maxlength="32" autocomplete="off" placeholder="${t.formPlaceholder}" autofocus />

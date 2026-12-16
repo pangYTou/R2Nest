@@ -61,7 +61,7 @@ function LoginDialog() {
           >
             <Box
               component="img"
-              src="/favicon.png"
+              src="/favicon.png?v=nest-cradle"
               alt=""
               sx={{ width: 46, height: 46, mb: 1 }}
             />

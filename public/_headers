@@ -3,3 +3,15 @@
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=()
+
+/brand-mark.svg
+  Cache-Control: no-cache
+
+/favicon.png
+  Cache-Control: no-cache
+
+/logo144.png
+  Cache-Control: no-cache
+
+/manifest.json
+  Cache-Control: no-cache

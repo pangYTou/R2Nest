@@ -59,6 +59,30 @@ const HIGHLIGHT_MAX_BYTES = 1024 * 1024;
 // 在线编辑上限：文本预览本身允许 2MB，编辑再保守一档（>1MB 建议走下载+本机编辑）
 const EDIT_MAX_BYTES = 1024 * 1024;
 
+// 图片/视频共用的媒体舞台。关键是 flex: 1 + minHeight: 0：只有舞台先拿到
+// 确定的高度，媒体上的 maxHeight: "100%" 才会生效；否则竖屏视频会按弹窗
+// 宽度等比放大、撑出内容区，下半段被弹窗裁掉。
+const MEDIA_STAGE_SX = {
+  flex: 1,
+  minHeight: 0,
+  minWidth: 0,
+  width: "100%",
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "center",
+  overflow: "hidden",
+} as const;
+
+// 媒体自身始终留在舞台内并保持原始比例，不拉伸、不裁切。
+const FIT_MEDIA_STYLE: React.CSSProperties = {
+  display: "block",
+  width: "auto",
+  height: "auto",
+  maxWidth: "100%",
+  maxHeight: "100%",
+  objectFit: "contain",
+};
+
 // 亮暗两套 token 配色（对 surface.code 背景均满足可读性）
 const TOKEN_COLORS = {
   light: {
@@ -782,12 +806,7 @@ function PreviewDialog({
             <Box
               ref={stageRef}
               sx={{
-                flex: 1,
-                minHeight: 0,
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                overflow: "hidden",
+                ...MEDIA_STAGE_SX,
                 borderRadius: 1,
                 // 透明 PNG 的棋盘格衬底（暗色用深色格）
                 backgroundImage:
@@ -809,9 +828,7 @@ function PreviewDialog({
                 onPointerUp={onImagePointerEnd}
                 onPointerCancel={onImagePointerEnd}
                 style={{
-                  maxWidth: "100%",
-                  maxHeight: "100%",
-                  objectFit: "contain",
+                  ...FIT_MEDIA_STYLE,
                   cursor: dragging
                     ? "grabbing"
                     : zoom > 1.01
@@ -827,17 +844,30 @@ function PreviewDialog({
               />
             </Box>
           ) : isVideo ? (
-            <Box sx={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 1, width: "100%" }}>
-              <video
-                ref={videoRef}
-                src={url}
-                controls
-                style={{ maxWidth: "100%", maxHeight: "100%" }}
-              />
+            <Box
+              sx={{
+                display: "flex",
+                flexDirection: "column",
+                alignItems: "center",
+                gap: 1,
+                width: "100%",
+                flex: 1,
+                minHeight: 0,
+              }}
+            >
+              <Box sx={{ ...MEDIA_STAGE_SX, borderRadius: 1 }}>
+                <video
+                  ref={videoRef}
+                  src={url}
+                  controls
+                  style={FIT_MEDIA_STYLE}
+                />
+              </Box>
               <Tooltip title={strings.playbackSpeed}>
                 <Button
                   size="small"
                   variant="outlined"
+                  sx={{ flexShrink: 0 }}
                   onClick={() => {
                     const rates = [1, 1.5, 2, 0.5];
                     const next = rates[(rates.indexOf(rate) + 1) % rates.length];

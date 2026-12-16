@@ -3,12 +3,12 @@
   "name": "R2Nest",
   "icons": [
     {
-      "src": "favicon.png",
+      "src": "favicon.png?v=nest-cradle",
       "type": "image/png",
       "sizes": "48x48"
     },
     {
-      "src": "logo144.png",
+      "src": "logo144.png?v=nest-cradle",
       "type": "image/png",
       "sizes": "144x144"
     }

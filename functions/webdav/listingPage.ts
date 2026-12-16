@@ -157,7 +157,7 @@ main { width: 100%; max-width: 760px; }
 `;
 
 // 品牌标直接用站点 favicon（橙云），与主站视觉统一
-const BRAND_MARK = `<img src="/favicon.png" alt="" width="22" height="22">`;
+const BRAND_MARK = `<img src="/favicon.png?v=nest-cradle" alt="" width="22" height="22">`;
 
 function renderCrumbs(path: string, rootLabel: string): string {
   const parts = path ? path.split("/") : [];
@@ -201,7 +201,7 @@ export function renderListingPage(options: {
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>${escapeHtml(title)} · R2Nest</title>
-<link rel="icon" href="/favicon.png">
+<link rel="icon" href="/favicon.png?v=nest-cradle">
 <style>${LISTING_CSS}</style>
 </head>
 <body>

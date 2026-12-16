@@ -121,17 +121,11 @@ function Header({
         }}
       >
         <Box
-          component="span"
-          aria-hidden
-          sx={{ display: "grid", placeItems: "center", color: "primary.main" }}
-        >
-          <svg viewBox="0 0 64 64" width="27" height="27">
-            <path
-              d="M16 50C8.3 50 2 44.4 2 37.5C2 31 7 25.5 13.8 24.6C16.2 16 23.6 9.5 32.5 9.5C41.6 9.5 49.2 16.3 51.3 25.2C57.2 27 61.5 32.3 61.5 38.4C61.5 45.1 55.9 50 48.6 50Z"
-              fill="currentColor"
-            />
-          </svg>
-        </Box>
+          component="img"
+          src="/brand-mark.svg?v=nest-cradle"
+          alt=""
+          sx={{ width: 28, height: 28, display: "block", flexShrink: 0 }}
+        />
         <Typography
           variant="h6"
           sx={{
