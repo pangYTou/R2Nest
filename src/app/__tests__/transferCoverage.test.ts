@@ -12,7 +12,7 @@ import {
   SIZE_LIMIT,
 } from "../transfer";
 import { authFetch, basicAuthHeader } from "../auth";
-import { setLang } from "../strings";
+
 import {
   asAuthFetchMock,
   propfindResponse,
@@ -46,9 +46,7 @@ const PROPFIND_LEFTOVERS: PropfindEntry[] = [
 
 beforeEach(() => {
   mockAuthFetch.mockReset();
-  mockBasic.mockReturnValue("Basic abc");
-  setLang("zh");
-  if (!(URL as any).createObjectURL) {
+  mockBasic.mockReturnValue("Basic abc");  if (!(URL as any).createObjectURL) {
     (URL as any).createObjectURL = vi.fn(() => "blob:x");
   }
   if (!(URL as any).revokeObjectURL) {

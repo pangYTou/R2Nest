@@ -1,14 +1,9 @@
 import { useMemo } from "react";
 import { SearchScope } from "../PathBar";
-import { FileTypeFilter, SortPref } from "./prefs";
-import { translate, useLang } from "./strings";
+import { SortPref } from "./prefs";
+import { translate } from "./strings";
 import { FileItem } from "./types";
-import {
-  fileTypeCategory,
-  formatListingSize,
-  isDirectory,
-  isJunkFileName,
-} from "./utils";
+import { formatListingSize, isDirectory, isJunkFileName } from "./utils";
 
 /** 列表排序：目录优先，其余按字段/方向（size/date/name） */
 export function sortFileItems(files: FileItem[], sort: SortPref): FileItem[] {
@@ -31,24 +26,13 @@ export function sortFileItems(files: FileItem[], sort: SortPref): FileItem[] {
   return items;
 }
 
-/** 视图过滤：隐藏垃圾文件、类型筛选、文件夹内搜索 */
+/** 视图过滤：隐藏系统垃圾文件、处理文件夹内搜索 */
 export function filterVisibleFiles(options: {
   sortedFiles: FileItem[];
-  showHidden: boolean;
-  typeFilter: FileTypeFilter;
   debouncedSearch: string;
   searchScope: SearchScope;
 }): FileItem[] {
-  let items = options.sortedFiles;
-  if (!options.showHidden) {
-    items = items.filter((file) => !isJunkFileName(file.name));
-  }
-  if (options.typeFilter !== "all") {
-    items = items.filter((file) => {
-      if (file.isDir) return true;
-      return fileTypeCategory(file) === options.typeFilter;
-    });
-  }
+  let items = options.sortedFiles.filter((file) => !isJunkFileName(file.name));
   if (options.debouncedSearch && options.searchScope === "folder") {
     const q = options.debouncedSearch.toLowerCase();
     items = items.filter(
@@ -63,13 +47,10 @@ export function filterVisibleFiles(options: {
 export function useVisibleFiles(options: {
   files: FileItem[];
   sort: SortPref;
-  showHidden: boolean;
-  typeFilter: FileTypeFilter;
   debouncedSearch: string;
   searchScope: SearchScope;
 }) {
-  const { files, sort, showHidden, typeFilter, debouncedSearch, searchScope } =
-    options;
+  const { files, sort, debouncedSearch, searchScope } = options;
 
   const sortedFiles = useMemo(
     () => sortFileItems(files, sort),
@@ -80,12 +61,10 @@ export function useVisibleFiles(options: {
     () =>
       filterVisibleFiles({
         sortedFiles,
-        showHidden,
-        typeFilter,
         debouncedSearch,
         searchScope,
       }),
-    [debouncedSearch, searchScope, showHidden, sortedFiles, typeFilter]
+    [debouncedSearch, searchScope, sortedFiles]
   );
 
   return { sortedFiles, visibleFiles };
@@ -112,11 +91,5 @@ export function listingStatsText(visibleFiles: FileItem[]): string {
 }
 
 export function useListingStats(visibleFiles: FileItem[]): string {
-  const lang = useLang();
-  return useMemo(
-    () => listingStatsText(visibleFiles),
-    // lang 入参让语言切换时重算翻译结果（useMemo 否则缓存旧语言文案）
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [visibleFiles, lang]
-  );
+  return useMemo(() => listingStatsText(visibleFiles), [visibleFiles]);
 }

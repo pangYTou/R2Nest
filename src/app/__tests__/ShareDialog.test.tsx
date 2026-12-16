@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 import ShareDialog from "../../ShareDialog";
 import { createShare, listShares, revokeShare } from "../share";
-import { setLang, strings, translate } from "../strings";
+import { strings, translate } from "../strings";
 import { FileItem, ShareInfo } from "../types";
 
 vi.mock("../share", async () => {
@@ -38,9 +38,7 @@ const share: ShareInfo = {
   url: "https://x.example/s/tok1",
 };
 
-beforeEach(() => {
-  setLang("zh");
-  mockCreateShare.mockReset();
+beforeEach(() => {  mockCreateShare.mockReset();
   mockListShares.mockReset();
   mockRevokeShare.mockReset();
   mockListShares.mockResolvedValue([share]);

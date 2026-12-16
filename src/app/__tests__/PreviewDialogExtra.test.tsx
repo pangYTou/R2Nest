@@ -7,7 +7,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 import PreviewDialog from "../../PreviewDialog";
 import { authFetch } from "../auth";
-import { setLang, strings } from "../strings";
+import { strings } from "../strings";
 import { FileItem } from "../types";
 
 vi.mock("../auth", () => ({
@@ -80,9 +80,7 @@ function renderPreview(file: FileItem, siblings: FileItem[] = [img], onSibling =
   return { ...utils, onNotify, onClose, onSibling };
 }
 
-beforeEach(() => {
-  setLang("zh");
-  mockAuthFetch.mockReset();
+beforeEach(() => {  mockAuthFetch.mockReset();
   (URL as any).createObjectURL = vi.fn(() => "blob:preview");
   (URL as any).revokeObjectURL = vi.fn();
   // jsdom 未实现 Pointer Capture，补最小桩

@@ -11,7 +11,7 @@ import {
   searchFiles,
 } from "../transfer";
 import { authFetch } from "../auth";
-import { setLang } from "../strings";
+
 import {
   asAuthFetchMock,
   jsonResponse,
@@ -142,10 +142,7 @@ describe("transfer / fetchFolderCounts", () => {
   });
 });
 
-describe("transfer / createFolder", () => {
-  beforeEach(() => setLang("zh"));
-
-  test("空名称与斜杠名称报错", async () => {
+describe("transfer / createFolder", () => {  test("空名称与斜杠名称报错", async () => {
     await expect(createFolder("", "  ")).rejects.toThrow("请输入文件夹名称");
     await expect(createFolder("", "a/b")).rejects.toThrow("文件夹名称不能包含 /");
   });
@@ -162,10 +159,7 @@ describe("transfer / createFolder", () => {
   });
 });
 
-describe("transfer / copyPaste", () => {
-  beforeEach(() => setLang("zh"));
-
-  test("COPY 与 MOVE 使用不同方法并设置 Destination", async () => {
+describe("transfer / copyPaste", () => {  test("COPY 与 MOVE 使用不同方法并设置 Destination", async () => {
     mockAuthFetch.mockOk({});
 
     await copyPaste("a.txt", "b.txt");

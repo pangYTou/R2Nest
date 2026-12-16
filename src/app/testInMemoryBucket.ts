@@ -15,7 +15,7 @@
  * - body 为 Uint8Array（whatwg-fetch 测试环境无法流转真实 ReadableStream，
  *   R2ObjectBody 的其他消费方式 getReader/asyncIterator 由 buffer 直读）
  *
- * 注意：本文件不放在 __tests__（CRA 会把 __tests__ 下所有文件当测试套件），
+ * 注意：本文件不放在 __tests__（避免被 Vitest 当作测试套件），
  * 并已在 vite.config.ts 的 coverage.exclude 中排除。
  */
 import { ReadableStream as NodeReadableStream } from "stream/web";

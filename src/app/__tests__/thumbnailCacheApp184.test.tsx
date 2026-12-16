@@ -16,7 +16,6 @@ vi.mock("../transferQueue", () => ({
   useUploadEnqueue: () => vi.fn(),
 }));
 vi.mock("../../Main", () => ({ __esModule: true, default: () => <div>main-stub</div> }));
-vi.mock("../../CommandPalette", () => ({ __esModule: true, default: () => null }));
 
 afterEach(() => {
   vi.unstubAllGlobals();

@@ -1,5 +1,5 @@
 import { recountStorage, setStorageLimit, storageStatus } from "../_storage";
-import { jsonResponse, verifyBasicAuth } from "./_apikey";
+import { jsonResponse, verifyBasicAuth } from "./_api";
 
 interface StorageEnv {
   BUCKET: R2Bucket;

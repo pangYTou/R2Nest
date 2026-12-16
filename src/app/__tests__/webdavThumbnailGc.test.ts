@@ -117,7 +117,7 @@ describe("webdav thumbnail reference counting", () => {
       makeEnv(bucket)
     );
     expect([201, 204]).toContain(res.status);
-    // Davflare 语义：覆盖且未带 fd-thumbnail 时保留旧 customMetadata，
+    // R2Nest 语义：覆盖且未带 fd-thumbnail 时保留旧 customMetadata，
     // 引用关系保持一致（marker 不动、缩略图不回收）。
     expect((await bucket.asBucket().head("a.png"))?.customMetadata?.thumbnail).toBe(D1);
     expect(await bucket.asBucket().head(refKey(D1, "a.png"))).not.toBeNull();

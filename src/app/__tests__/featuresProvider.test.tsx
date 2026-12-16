@@ -14,11 +14,10 @@ const mockAuthFetch = asAuthFetchMock(authFetch);
 const mockUseAuth = useAuth as unknown as Mock;
 
 function Probe() {
-  const { flags, sitesHost, config, refresh, updateFlags } = useFeatures();
+  const { flags, config, refresh, updateFlags } = useFeatures();
   return (
     <div>
       <span data-testid="webdav">{String(flags.webdav)}</span>
-      <span data-testid="host">{sitesHost ?? "none"}</span>
       <span data-testid="user">{config.username}</span>
       <button type="button" onClick={() => refresh()}>
         refresh
@@ -56,14 +55,12 @@ describe("FeaturesProvider", () => {
       .mockOkOnce({
         username: "alice",
         publicRead: true,
-        sitesHost: "sites.example.com",
         webdav: true,
       })
       .mockErrorOnce(500)
       .mockOkOnce({
         username: "alice",
         publicRead: false,
-        sitesHost: "",
         webdav: false,
       });
 
@@ -76,7 +73,6 @@ describe("FeaturesProvider", () => {
     await waitFor(() =>
       expect(screen.getByTestId("user")).toHaveTextContent("alice")
     );
-    expect(screen.getByTestId("host")).toHaveTextContent("sites.example.com");
 
     await act(async () => {
       screen.getByText("refresh").click();
@@ -90,6 +86,5 @@ describe("FeaturesProvider", () => {
     await waitFor(() =>
       expect(screen.getByTestId("webdav")).toHaveTextContent("false")
     );
-    expect(screen.getByTestId("host")).toHaveTextContent("none");
   });
 });

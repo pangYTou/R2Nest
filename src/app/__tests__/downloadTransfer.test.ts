@@ -3,7 +3,7 @@ import { vi, type Mock } from "vitest";
 import { processDownloadTask } from "../downloadTransfer";
 import { authFetch } from "../auth";
 import { saveBlob } from "../transfer";
-import { setLang } from "../strings";
+
 import { asAuthFetchMock } from "../testUtils";
 import { TransferTask } from "../types";
 
@@ -37,9 +37,7 @@ function downloadTask(overrides: Partial<TransferTask> = {}): TransferTask {
 
 beforeEach(() => {
   mockAuthFetch.mockReset();
-  mockSaveBlob.mockReset();
-  setLang("zh");
-});
+  mockSaveBlob.mockReset();});
 
 describe("processDownloadTask", () => {
   test("streams body, reports progress from Content-Length, and saves", async () => {

@@ -1,37 +1,26 @@
 import { storageContext } from "../_storage";
-import {
-  hasApiKeyHeader,
-  jsonResponse,
-  textResponse,
-  verifyBasicAuth,
-} from "./_apikey";
+import { jsonResponse, textResponse, verifyBasicAuth } from "./_api";
 import {
   loadFeatureFlags,
   normalizeFeatureFlags,
   parseConfigPatch,
   saveFeatureFlags,
 } from "../_flags";
-import { normalizeSitesHost } from "../_sites";
 
 interface ConfigEnv {
   BUCKET: R2Bucket;
   WEBDAV_USERNAME: string;
   WEBDAV_PASSWORD: string;
   WEBDAV_PUBLIC_READ?: string;
-  SITES_HOST?: string;
 }
 
-export type ConfigWriteAuth = "ok" | "unauthorized" | "api-key-forbidden";
-
-/** PATCH /api/config is Basic session only. API keys cannot change switches. */
+/** PATCH /api/config is Basic session only. */
 export function authorizeConfigWrite(
   request: Request,
   username: string,
   password: string
-): ConfigWriteAuth {
-  if (verifyBasicAuth(request, username, password)) return "ok";
-  if (hasApiKeyHeader(request)) return "api-key-forbidden";
-  return "unauthorized";
+): boolean {
+  return verifyBasicAuth(request, username, password);
 }
 
 function configBody(
@@ -41,7 +30,6 @@ function configBody(
   return {
     username: env.WEBDAV_USERNAME || "",
     publicRead: env.WEBDAV_PUBLIC_READ === "1",
-    sitesHost: normalizeSitesHost(env.SITES_HOST) || null,
     ...flags,
   };
 }
@@ -60,15 +48,7 @@ export const onRequestGet: PagesFunction<ConfigEnv> = async (context) => {
 export const onRequestPatch: PagesFunction<ConfigEnv> = async (context) => {
   context = storageContext(context);
   const { request, env } = context;
-  const auth = authorizeConfigWrite(
-    request,
-    env.WEBDAV_USERNAME,
-    env.WEBDAV_PASSWORD
-  );
-  if (auth === "api-key-forbidden") {
-    return new Response("API keys cannot change feature flags", { status: 403 });
-  }
-  if (auth !== "ok") {
+  if (!authorizeConfigWrite(request, env.WEBDAV_USERNAME, env.WEBDAV_PASSWORD)) {
     return textResponse("Unauthorized", 401);
   }
 

@@ -3,7 +3,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 
 import MobileNav from "../../MobileNav";
 import { useTransferQueue } from "../transferQueue";
-import { setLang, strings } from "../strings";
+import { strings } from "../strings";
 
 vi.mock("../transferQueue", () => ({
   useTransferQueue: vi.fn(),
@@ -11,9 +11,7 @@ vi.mock("../transferQueue", () => ({
 
 const mockUseTransferQueue = useTransferQueue as unknown as Mock;
 
-beforeEach(() => {
-  setLang("zh");
-  mockUseTransferQueue.mockReset();
+beforeEach(() => {  mockUseTransferQueue.mockReset();
   mockUseTransferQueue.mockReturnValue([]);
 });
 
@@ -26,8 +24,6 @@ describe("MobileNav", () => {
         onUploadFile={vi.fn()}
         onUploadFolder={vi.fn()}
         onCreateFolder={vi.fn()}
-        onOpenTextPad={vi.fn()}
-        onOpenPasteShare={vi.fn()}
       />
     );
     expect(container).toBeEmptyDOMElement();
@@ -42,8 +38,6 @@ describe("MobileNav", () => {
         onUploadFile={vi.fn()}
         onUploadFolder={vi.fn()}
         onCreateFolder={vi.fn()}
-        onOpenTextPad={vi.fn()}
-        onOpenPasteShare={vi.fn()}
       />
     );
     fireEvent.click(screen.getByLabelText(strings.files));
@@ -60,8 +54,6 @@ describe("MobileNav", () => {
         onUploadFile={onUploadFile}
         onUploadFolder={onUploadFolder}
         onCreateFolder={vi.fn()}
-        onOpenTextPad={vi.fn()}
-        onOpenPasteShare={vi.fn()}
       />
     );
     fireEvent.click(screen.getByLabelText(strings.upload));
@@ -73,10 +65,8 @@ describe("MobileNav", () => {
     expect(onUploadFolder).toHaveBeenCalled();
   });
 
-  test("创建菜单选择新建文件夹/记事本/文本快传", () => {
+  test("新建按钮直接创建文件夹", () => {
     const onCreateFolder = vi.fn();
-    const onOpenTextPad = vi.fn();
-    const onOpenPasteShare = vi.fn();
     render(
       <MobileNav
         visible
@@ -84,21 +74,10 @@ describe("MobileNav", () => {
         onUploadFile={vi.fn()}
         onUploadFolder={vi.fn()}
         onCreateFolder={onCreateFolder}
-        onOpenTextPad={onOpenTextPad}
-        onOpenPasteShare={onOpenPasteShare}
       />
     );
-    fireEvent.click(screen.getByLabelText(strings.create));
-    fireEvent.click(screen.getByText(strings.createFolder));
+    fireEvent.click(screen.getByLabelText(strings.createFolder));
     expect(onCreateFolder).toHaveBeenCalled();
-
-    fireEvent.click(screen.getByLabelText(strings.create));
-    fireEvent.click(screen.getByText(strings.openTextPad));
-    expect(onOpenTextPad).toHaveBeenCalled();
-
-    fireEvent.click(screen.getByLabelText(strings.create));
-    fireEvent.click(screen.getByText(strings.pasteShareTitle));
-    expect(onOpenPasteShare).toHaveBeenCalled();
   });
 
   test("有上传任务时展示进度环", () => {
@@ -112,8 +91,6 @@ describe("MobileNav", () => {
         onUploadFile={vi.fn()}
         onUploadFolder={vi.fn()}
         onCreateFolder={vi.fn()}
-        onOpenTextPad={vi.fn()}
-        onOpenPasteShare={vi.fn()}
       />
     );
     expect(container.querySelector(".MuiCircularProgress-root")).not.toBeNull();

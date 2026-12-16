@@ -4,12 +4,10 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import EmptyState from "../../EmptyState";
 import FileActionSheet from "../../FileActionSheet";
 import MultiSelectToolbar from "../../MultiSelectToolbar";
-import { setLang, strings, translate } from "../strings";
+import { strings, translate } from "../strings";
 import { FileItem } from "../types";
 
-beforeEach(() => {
-  setLang("zh");
-});
+beforeEach(() => {});
 
 describe("EmptyState", () => {
   test("渲染标题与描述", () => {
@@ -73,118 +71,6 @@ describe("MultiSelectToolbar", () => {
     expect(screen.getByText(strings.share).closest("button")).not.toBeDisabled();
   });
 
-  test("canPublish 控制发布按钮", () => {
-    const onPublish = vi.fn();
-    const { rerender } = render(
-      <MultiSelectToolbar
-        {...props}
-        selectedKeys={["dir"]}
-        onPublish={onPublish}
-        canPublish={false}
-      />
-    );
-    expect(screen.getByText(strings.publishAsSite).closest("button")).toBeDisabled();
-    rerender(
-      <MultiSelectToolbar
-        {...props}
-        selectedKeys={["dir"]}
-        onPublish={onPublish}
-        canPublish
-      />
-    );
-    fireEvent.click(screen.getByText(strings.publishAsSite));
-    expect(onPublish).toHaveBeenCalled();
-  });
-
-  test("canPublishAlbum 控制相册按钮，且紧跟静态站按钮", () => {
-    const onPublishAlbum = vi.fn();
-    const { rerender } = render(
-      <MultiSelectToolbar
-        {...props}
-        selectedKeys={["a.jpg"]}
-        onPublish={() => undefined}
-        onPublishAlbum={onPublishAlbum}
-        canPublishAlbum={false}
-      />
-    );
-    const site = screen.getByText(strings.publishAsSite).closest("button");
-    const album = screen.getByText(strings.publishAsAlbum).closest("button");
-    expect(album).toBeDisabled();
-    expect(site?.nextElementSibling).toBe(album);
-    rerender(
-      <MultiSelectToolbar
-        {...props}
-        selectedKeys={["a.jpg"]}
-        onPublish={() => undefined}
-        onPublishAlbum={onPublishAlbum}
-        canPublishAlbum
-      />
-    );
-    fireEvent.click(screen.getByText(strings.publishAsAlbum));
-    expect(onPublishAlbum).toHaveBeenCalled();
-  });
-
-  test("canPublishDocs 控制文档站按钮", () => {
-    const onPublishDocs = vi.fn();
-    const { rerender } = render(
-      <MultiSelectToolbar {...props} selectedKeys={["a.md"]} onPublishDocs={onPublishDocs} canPublishDocs={false} />
-    );
-    expect(screen.getByText(strings.publishAsDocs).closest("button")).toBeDisabled();
-    rerender(<MultiSelectToolbar {...props} selectedKeys={["a.md"]} onPublishDocs={onPublishDocs} canPublishDocs />);
-    fireEvent.click(screen.getByText(strings.publishAsDocs));
-    expect(onPublishDocs).toHaveBeenCalled();
-  });
-
-  test("canPublishDownloads 控制软件下载页按钮", () => {
-    const onPublishDownloads = vi.fn();
-    const { rerender } = render(
-      <MultiSelectToolbar
-        {...props}
-        selectedKeys={["dir"]}
-        onPublishDownloads={onPublishDownloads}
-        canPublishDownloads={false}
-      />
-    );
-    expect(screen.getByText(strings.publishAsDownloads).closest("button")).toBeDisabled();
-    rerender(
-      <MultiSelectToolbar
-        {...props}
-        selectedKeys={["dir"]}
-        onPublishDownloads={onPublishDownloads}
-        canPublishDownloads
-      />
-    );
-    fireEvent.click(screen.getByText(strings.publishAsDownloads));
-    expect(onPublishDownloads).toHaveBeenCalled();
-  });
-
-  test("发布为公开目录与静态站共用 canPublish，且紧跟静态站按钮", () => {
-    const onPublishDir = vi.fn();
-    const { rerender } = render(
-      <MultiSelectToolbar
-        {...props}
-        selectedKeys={["dir"]}
-        onPublish={() => undefined}
-        onPublishDir={onPublishDir}
-        canPublish={false}
-      />
-    );
-    const site = screen.getByText(strings.publishAsSite).closest("button");
-    const dir = screen.getByText(strings.publishAsDir).closest("button");
-    expect(dir).toBeDisabled();
-    expect(site?.nextElementSibling).toBe(dir);
-    rerender(
-      <MultiSelectToolbar
-        {...props}
-        selectedKeys={["dir"]}
-        onPublish={() => undefined}
-        onPublishDir={onPublishDir}
-        canPublish
-      />
-    );
-    fireEvent.click(screen.getByText(strings.publishAsDir));
-    expect(onPublishDir).toHaveBeenCalled();
-  });
 });
 
 describe("FileActionSheet", () => {
@@ -211,119 +97,6 @@ describe("FileActionSheet", () => {
     fireEvent.click(screen.getByText(strings.download));
     expect(onClose).toHaveBeenCalled();
     await waitFor(() => expect(onAction).toHaveBeenCalledWith("download", file));
-  });
-
-  test("目录在 sitesEnabled 时显示发布为静态站", () => {
-    render(
-      <FileActionSheet
-        file={{ ...file, isDir: true, key: "d/", name: "d" }}
-        anchorPosition={{ top: 10, left: 20 }}
-        onClose={vi.fn()}
-        onAction={vi.fn()}
-        sitesEnabled
-      />
-    );
-    expect(screen.getByText(strings.download)).toBeInTheDocument();
-    expect(screen.getByText(strings.open)).toBeInTheDocument();
-    expect(screen.getByText(strings.publishAsSite)).toBeInTheDocument();
-    expect(screen.getByText(strings.publishAsDir)).toBeInTheDocument();
-    expect(screen.getByText(strings.publishAsDocs)).toBeInTheDocument();
-    expect(screen.getByText(strings.publishAsPodcast)).toBeInTheDocument();
-    expect(screen.getByText(strings.publishAsDownloads)).toBeInTheDocument();
-  });
-
-  test(".md 文件显示发布为文档站，普通文件不显示", () => {
-    const { rerender } = render(
-      <FileActionSheet
-        file={{ ...file, key: "n/a.md", name: "a.md" }}
-        anchorPosition={{ top: 10, left: 20 }}
-        onClose={vi.fn()}
-        onAction={vi.fn()}
-        sitesEnabled
-      />
-    );
-    expect(screen.getByText(strings.publishAsDocs)).toBeInTheDocument();
-    expect(screen.queryByText(strings.publishAsDir)).not.toBeInTheDocument();
-    rerender(
-      <FileActionSheet
-        file={file}
-        anchorPosition={{ top: 10, left: 20 }}
-        onClose={vi.fn()}
-        onAction={vi.fn()}
-        sitesEnabled
-      />
-    );
-    expect(screen.queryByText(strings.publishAsDocs)).not.toBeInTheDocument();
-  });
-
-  test("文件或站点关闭时不显示发布为静态站", () => {
-    const { rerender } = render(
-      <FileActionSheet
-        file={file}
-        anchorPosition={{ top: 10, left: 20 }}
-        onClose={vi.fn()}
-        onAction={vi.fn()}
-        sitesEnabled
-      />
-    );
-    expect(screen.queryByText(strings.publishAsSite)).not.toBeInTheDocument();
-    rerender(
-      <FileActionSheet
-        file={{ ...file, isDir: true, key: "d/", name: "d" }}
-        anchorPosition={{ top: 10, left: 20 }}
-        onClose={vi.fn()}
-        onAction={vi.fn()}
-        sitesEnabled={false}
-      />
-    );
-    expect(screen.queryByText(strings.publishAsSite)).not.toBeInTheDocument();
-    expect(screen.queryByText(strings.publishAsDir)).not.toBeInTheDocument();
-  });
-
-  test("目录发布为播客触发 onAction", async () => {
-    const onAction = vi.fn();
-    const dir = { ...file, isDir: true, key: "d", name: "d" };
-    render(
-      <FileActionSheet
-        file={dir}
-        anchorPosition={{ top: 10, left: 20 }}
-        onClose={vi.fn()}
-        onAction={onAction}
-        sitesEnabled
-      />
-    );
-    fireEvent.click(screen.getByText(strings.publishAsPodcast));
-    await waitFor(() => expect(onAction).toHaveBeenCalledWith("publishPodcast", dir));
-  });
-
-  test("目录发布为软件下载页触发 onAction", async () => {
-    const onAction = vi.fn();
-    const dir = { ...file, isDir: true, key: "d", name: "d" };
-    render(
-      <FileActionSheet
-        file={dir}
-        anchorPosition={{ top: 10, left: 20 }}
-        onClose={vi.fn()}
-        onAction={onAction}
-        sitesEnabled
-      />
-    );
-    fireEvent.click(screen.getByText(strings.publishAsDownloads));
-    await waitFor(() => expect(onAction).toHaveBeenCalledWith("publishDownloads", dir));
-  });
-
-  test("收集文件只对文件夹显示", async () => {
-    const onAction = vi.fn();
-    const dir = { ...file, isDir: true, key: "d", name: "d" };
-    const { rerender } = render(
-      <FileActionSheet file={file} anchorPosition={{ top: 10, left: 20 }} onClose={vi.fn()} onAction={onAction} />
-    );
-    expect(screen.queryByText(strings.collectFiles)).not.toBeInTheDocument();
-    rerender(
-      <FileActionSheet file={dir} anchorPosition={{ top: 10, left: 20 }} onClose={vi.fn()} onAction={onAction} />
-    );
-    fireEvent.click(screen.getByText(strings.collectFiles));
-    await waitFor(() => expect(onAction).toHaveBeenCalledWith("collect", dir));
   });
 
   test("file 为 null 时不渲染菜单项", () => {

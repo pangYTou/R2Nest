@@ -2,9 +2,9 @@ import { storageContext } from "../_storage";
 import {
   ensureFolderMarkers,
   isInternalKey,
-  isSessionOrKeyAuthorized,
   textResponse,
-} from "./_apikey";
+  verifyBasicAuth,
+} from "./_api";
 
 interface TrashEnv {
   BUCKET: R2Bucket;
@@ -116,12 +116,7 @@ async function listTrashItems(bucket: R2Bucket) {
 export const onRequestGet: PagesFunction<TrashEnv> = async (context) => {
   context = storageContext(context);
   const { request, env } = context;
-  if (!(await isSessionOrKeyAuthorized(
-    request,
-    env.BUCKET,
-    env.WEBDAV_USERNAME,
-    env.WEBDAV_PASSWORD
-  ))) {
+  if (!verifyBasicAuth(request, env.WEBDAV_USERNAME, env.WEBDAV_PASSWORD)) {
     return textResponse("Unauthorized", 401);
   }
   await purgeExpiredTrash(env.BUCKET, retentionDaysFrom(env));
@@ -134,12 +129,7 @@ export const onRequestGet: PagesFunction<TrashEnv> = async (context) => {
 export const onRequestPost: PagesFunction<TrashEnv> = async (context) => {
   context = storageContext(context);
   const { request, env } = context;
-  if (!(await isSessionOrKeyAuthorized(
-    request,
-    env.BUCKET,
-    env.WEBDAV_USERNAME,
-    env.WEBDAV_PASSWORD
-  ))) {
+  if (!verifyBasicAuth(request, env.WEBDAV_USERNAME, env.WEBDAV_PASSWORD)) {
     return textResponse("Unauthorized", 401);
   }
 
@@ -153,12 +143,7 @@ export const onRequestPost: PagesFunction<TrashEnv> = async (context) => {
 export const onRequestDelete: PagesFunction<TrashEnv> = async (context) => {
   context = storageContext(context);
   const { request, env } = context;
-  if (!(await isSessionOrKeyAuthorized(
-    request,
-    env.BUCKET,
-    env.WEBDAV_USERNAME,
-    env.WEBDAV_PASSWORD
-  ))) {
+  if (!verifyBasicAuth(request, env.WEBDAV_USERNAME, env.WEBDAV_PASSWORD)) {
     return textResponse("Unauthorized", 401);
   }
 
@@ -199,7 +184,7 @@ export async function softDeleteKeys(bucket: R2Bucket, keys: string[]) {
     if (!key) continue;
 
     const head = await bucket.head(key);
-    // 内部元数据（apikeys/trash/shares 等）不允许软删除，无论是否存在 marker。
+// 内部元数据（trash/shares 等）不允许软删除，无论是否存在 marker。
     if (isInternalKey(key)) continue;
 
     const descendants = (await listObjects(bucket, `${key}/`)).filter(

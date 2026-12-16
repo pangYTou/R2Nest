@@ -6,7 +6,7 @@ import { vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
 import App from "../../App";
-import { setLang, strings, translate } from "../strings";
+import { strings, translate } from "../strings";
 import type { TransferTask } from "../types";
 
 let mockNotify: ((message: string, severity?: any, options?: any) => void) | null = null;
@@ -30,11 +30,6 @@ vi.mock("../../Main", () => ({
   },
 }));
 
-vi.mock("../../CommandPalette", () => ({
-  __esModule: true,
-  default: ({ open }: { open: boolean }) =>
-    open ? <div>command-palette-stub</div> : null,
-}));
 
 vi.mock("../../LoginDialog", () => ({
   __esModule: true,
@@ -47,10 +42,6 @@ vi.mock("../../TransferManager", () => ({
     open ? <div>transfers-stub</div> : null,
 }));
 
-vi.mock("../../ApiKeysPanel", () => ({
-  __esModule: true,
-  default: () => null,
-}));
 
 const completedTask = (id: string, name: string): TransferTask =>
   ({
@@ -64,9 +55,7 @@ const completedTask = (id: string, name: string): TransferTask =>
     total: 1,
   }) as TransferTask;
 
-beforeEach(() => {
-  setLang("zh");
-  localStorage.clear();
+beforeEach(() => {  localStorage.clear();
   mockQueueTasks = [];
 });
 
@@ -202,15 +191,6 @@ describe("App 主题三态", () => {
 });
 
 describe("App 快捷键保护分支", () => {
-  test("isComposing / Process 键不触发命令面板", () => {
-    render(<App />);
-    fireEvent.keyDown(window, { key: "k", ctrlKey: true, isComposing: true });
-    expect(screen.queryByText("command-palette-stub")).not.toBeInTheDocument();
-    fireEvent.keyDown(window, { key: "Process" });
-    expect(screen.queryByText("command-palette-stub")).not.toBeInTheDocument();
-    fireEvent.keyDown(window, { key: "k", ctrlKey: true });
-    expect(screen.getByText("command-palette-stub")).toBeInTheDocument();
-  });
 
   test("带修饰键的 / 不聚焦搜索", () => {
     render(<App />);
@@ -219,11 +199,4 @@ describe("App 快捷键保护分支", () => {
     expect(document.activeElement).not.toBe(input);
   });
 
-  test("输入框聚焦时 cmd/ctrl+K 仍打开面板", () => {
-    render(<App />);
-    const input = screen.getByLabelText(strings.searchShortcutHint);
-    fireEvent.focus(input);
-    fireEvent.keyDown(window, { key: "k", ctrlKey: true });
-    expect(screen.getByText("command-palette-stub")).toBeInTheDocument();
-  });
 });

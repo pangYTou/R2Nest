@@ -4,7 +4,7 @@ interface ShareEnv {
 
 import { buildZipStream } from "../api/_zip";
 import { contentDisposition } from "../api/_disposition";
-import { isCollectionObject, isInternalKey, sha256Hex, timingSafeEqual } from "../api/_apikey";
+import { isCollectionObject, isInternalKey, sha256Hex, timingSafeEqual } from "../api/_api";
 import { withUtf8Charset } from "../_contentType";
 
 const SHARES_PREFIX = "_$flaredrive$/shares/";
@@ -332,7 +332,7 @@ function renderLandingPage(options: LandingPage) {
 </head>
 <body>
   <main class="card${showPaste ? " paste" : ""}${options.navigation !== undefined || options.directory !== undefined ? " browser" : ""}">
-    <header class="bmark"><img src="/favicon.png" alt="" width="20" height="20">Davflare</header>
+    <header class="bmark"><img src="/favicon.png" alt="" width="20" height="20">R2Nest</header>
     ${options.navigation || ""}
     <span class="badge">${escapeHtml(badge)}</span>
     <h1>${name}</h1>
@@ -360,13 +360,13 @@ function extractForm(error: string | undefined, action: string, lang: Lang) {
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>${t.formTitle} · Davflare</title>
+  <title>${t.formTitle} · R2Nest</title>
   <link rel="icon" href="/favicon.png" />
   <style>${PAGE_CSS}</style>
 </head>
 <body>
   <form class="card" method="post" action="${escapeHtml(action)}">
-    <header class="bmark"><img src="/favicon.png" alt="" width="20" height="20">Davflare</header>
+    <header class="bmark"><img src="/favicon.png" alt="" width="20" height="20">R2Nest</header>
     <h1>${t.formTitle}</h1>
     ${message}
     <input name="code" type="text" maxlength="32" autocomplete="off" placeholder="${t.formPlaceholder}" autofocus />
@@ -389,7 +389,7 @@ async function loadMeta(bucket: R2Bucket, token: string): Promise<ShareMeta | nu
   const metadataObject = await bucket.get(`${SHARES_PREFIX}${token}.json`);
   if (metadataObject === null) return null;
   const parsed = (await metadataObject.json()) as ShareMeta;
-  // 防御性：拒绝历史遗留/绕过校验创建的内部对象分享（apikeys、trash 等元数据）
+// 防御性：拒绝历史遗留/绕过校验创建的内部对象分享（trash 等内部元数据）
   if (parsed && typeof parsed.key === "string" && isInternalKey(parsed.key)) {
     return null;
   }

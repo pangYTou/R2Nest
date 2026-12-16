@@ -1,5 +1,5 @@
 /**
- * functions/api/archive.ts：会话 Basic + API Key 鉴权、GET ?path= 目录 zip、
+ * functions/api/archive.ts：会话 Basic 鉴权、GET ?path= 目录 zip、
  * POST multi-select、内部前缀拒绝、404。
  */
 import { ReadableStream } from "stream/web";
@@ -18,18 +18,6 @@ import {
 
 const HOST = "http://drive.example.com";
 const AUTH = basicAuthHeader("user", "pass");
-const API_KEY = "fd_archive_test_key";
-const KEYS_PREFIX = "_$flaredrive$/apikeys/";
-
-async function sha256Hex(value: string): Promise<string> {
-  const digest = await crypto.subtle.digest(
-    "SHA-256",
-    new TextEncoder().encode(value)
-  );
-  return Array.from(new Uint8Array(digest))
-    .map((b) => b.toString(16).padStart(2, "0"))
-    .join("");
-}
 
 function makeEnv(bucket: InMemoryBucket) {
   return {
@@ -37,23 +25,6 @@ function makeEnv(bucket: InMemoryBucket) {
     WEBDAV_USERNAME: "user",
     WEBDAV_PASSWORD: "pass",
   };
-}
-
-async function seedApiKey(bucket: InMemoryBucket) {
-  bucket.seed([
-    {
-      key: `${KEYS_PREFIX}archive.json`,
-      body: JSON.stringify({
-        id: "archive",
-        name: "archive",
-        prefix: "fd_",
-        keyHash: await sha256Hex(API_KEY),
-        createdAt: "2026-01-01T00:00:00.000Z",
-        expiresAt: null,
-      }),
-      contentType: "application/json",
-    },
-  ]);
 }
 
 function seedFolder(bucket: InMemoryBucket) {
@@ -115,14 +86,13 @@ describe("archive auth", () => {
     expect(bytes.byteLength).toBeGreaterThan(0);
   });
 
-  test("API key GET ?path= streams zip", async () => {
+  test("GET ?path= streams zip", async () => {
     const bucket = new InMemoryBucket();
     seedFolder(bucket);
-    await seedApiKey(bucket);
     const response = await onRequestGet(
       makeContext(
         new Request(`${HOST}/api/archive?path=docs`, {
-          headers: { "X-Api-Key": API_KEY },
+          headers: { Authorization: AUTH },
         }),
         makeEnv(bucket)
       )
@@ -137,16 +107,15 @@ describe("archive auth", () => {
     expect(bytes[1]).toBe(0x4b);
   });
 
-  test("Bearer API key POST multi-select works", async () => {
+  test("POST multi-select works", async () => {
     const bucket = new InMemoryBucket();
     seedFolder(bucket);
-    await seedApiKey(bucket);
     const response = await onRequestPost(
       makeContext(
         new Request(`${HOST}/api/archive`, {
           method: "POST",
           headers: {
-            Authorization: `Bearer ${API_KEY}`,
+            Authorization: AUTH,
             "Content-Type": "application/json",
           },
           body: JSON.stringify({ keys: ["docs/a.txt", "docs/sub/"] }),
@@ -162,11 +131,10 @@ describe("archive auth", () => {
 describe("archive validation", () => {
   test("rejects internal _$flaredrive$/ keys", async () => {
     const bucket = new InMemoryBucket();
-    await seedApiKey(bucket);
     const get = await onRequestGet(
       makeContext(
         new Request(`${HOST}/api/archive?path=_$flaredrive$/shares/x`, {
-          headers: { "X-Api-Key": API_KEY },
+          headers: { Authorization: AUTH },
         }),
         makeEnv(bucket)
       )
@@ -179,7 +147,7 @@ describe("archive validation", () => {
         new Request(`${HOST}/api/archive`, {
           method: "POST",
           headers: {
-            "X-Api-Key": API_KEY,
+            Authorization: AUTH,
             "Content-Type": "application/json",
           },
           body: JSON.stringify({ keys: ["_$flaredrive$/trash/x"] }),
@@ -194,14 +162,13 @@ describe("archive validation", () => {
   // still be rejected (was HTTP 200 empty ~22B zip before the harden).
   test("rejects internal root _$flaredrive$/ and bare _$flaredrive$ after normalize", async () => {
     const bucket = new InMemoryBucket();
-    await seedApiKey(bucket);
 
     for (const path of ["_$flaredrive$/", "_$flaredrive$"]) {
       const get = await onRequestGet(
         makeContext(
           new Request(
             `${HOST}/api/archive?path=${encodeURIComponent(path)}`,
-            { headers: { "X-Api-Key": API_KEY } }
+            { headers: { Authorization: AUTH } }
           ),
           makeEnv(bucket)
         )
@@ -217,7 +184,7 @@ describe("archive validation", () => {
           new Request(`${HOST}/api/archive`, {
             method: "POST",
             headers: {
-              "X-Api-Key": API_KEY,
+              Authorization: AUTH,
               "Content-Type": "application/json",
             },
             body: JSON.stringify({ keys: [key] }),
@@ -232,7 +199,7 @@ describe("archive validation", () => {
 
   test("isInternalKey / normalizeDirKey reject bare internal root", async () => {
     const { isInternalKey, normalizeDirKey } = await import(
-      "../../../functions/api/_apikey"
+      "../../../functions/api/_api"
     );
     expect(isInternalKey("_$flaredrive$")).toBe(true);
     expect(isInternalKey("_$flaredrive$/")).toBe(true);
@@ -252,12 +219,11 @@ describe("archive validation", () => {
 
   test("missing path / empty keys / unknown path", async () => {
     const bucket = new InMemoryBucket();
-    await seedApiKey(bucket);
 
     const missingPath = await onRequestGet(
       makeContext(
         new Request(`${HOST}/api/archive`, {
-          headers: { "X-Api-Key": API_KEY },
+          headers: { Authorization: AUTH },
         }),
         makeEnv(bucket)
       )
@@ -269,7 +235,7 @@ describe("archive validation", () => {
         new Request(`${HOST}/api/archive`, {
           method: "POST",
           headers: {
-            "X-Api-Key": API_KEY,
+            Authorization: AUTH,
             "Content-Type": "application/json",
           },
           body: JSON.stringify({ keys: [] }),
@@ -282,7 +248,7 @@ describe("archive validation", () => {
     const missing = await onRequestGet(
       makeContext(
         new Request(`${HOST}/api/archive?path=no-such-folder`, {
-          headers: { "X-Api-Key": API_KEY },
+          headers: { Authorization: AUTH },
         }),
         makeEnv(bucket)
       )
@@ -293,11 +259,10 @@ describe("archive validation", () => {
   test("single file path zips as application/zip", async () => {
     const bucket = new InMemoryBucket();
     bucket.seed([{ key: "solo.txt", body: "solo", contentType: "text/plain" }]);
-    await seedApiKey(bucket);
     const response = await onRequestGet(
       makeContext(
         new Request(`${HOST}/api/archive?path=solo.txt`, {
-          headers: { Authorization: `Bearer ${API_KEY}` },
+          headers: { Authorization: AUTH },
         }),
         makeEnv(bucket)
       )

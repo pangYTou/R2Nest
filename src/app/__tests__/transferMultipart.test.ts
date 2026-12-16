@@ -15,7 +15,7 @@ import {
   SIZE_LIMIT,
 } from "../transfer";
 import { authFetch, basicAuthHeader } from "../auth";
-import { setLang } from "../strings";
+
 import { asAuthFetchMock, jsonResponse } from "../testUtils";
 import type { UploadPart } from "../types";
 
@@ -36,9 +36,7 @@ const mockBasic = basicAuthHeader as unknown as Mock;
 
 beforeEach(() => {
   mockAuthFetch.mockReset();
-  mockBasic.mockReturnValue("Basic abc");
-  setLang("zh");
-  if (!(URL as any).createObjectURL) {
+  mockBasic.mockReturnValue("Basic abc");  if (!(URL as any).createObjectURL) {
     (URL as any).createObjectURL = vi.fn(() => "blob:x");
   }
   if (!(URL as any).revokeObjectURL) {

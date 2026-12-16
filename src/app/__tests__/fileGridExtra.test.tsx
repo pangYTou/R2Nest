@@ -84,7 +84,6 @@ describe("FileGrid extras", () => {
         onDownload={onDownload}
         onShareFile={onShare}
         onDeleteFile={onDelete}
-        density="standard"
       />
     );
     expect(screen.getAllByText("notes").length).toBeGreaterThan(0);
@@ -122,9 +121,9 @@ describe("FileGrid extras", () => {
   });
 
   test("skeletons for list and grid", () => {
-    const { unmount } = wrap(<FileGridSkeleton view="list" density="compact" />);
+    const { unmount } = wrap(<FileGridSkeleton view="list" />);
     unmount();
-    wrap(<FileGridSkeleton view="grid" density="standard" />);
+    wrap(<FileGridSkeleton view="grid" />);
   });
 
   test("list view keyboard, context menu and drag", () => {

@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 import TrashView from "../../TrashView";
 import { listTrash, permanentDeleteTrash, restoreTrash } from "../trash";
-import { setLang, strings, translate } from "../strings";
+import { strings, translate } from "../strings";
 import { TrashItem } from "../types";
 
 vi.mock("../trash", () => ({
@@ -24,9 +24,7 @@ const item: TrashItem = {
   size: 12,
 };
 
-beforeEach(() => {
-  setLang("zh");
-  mockListTrash.mockReset();
+beforeEach(() => {  mockListTrash.mockReset();
   mockPermanent.mockReset();
   mockRestore.mockReset();
 });

@@ -112,7 +112,7 @@ function jsonRequest(
 }
 
 describe("shares API (POST/GET/DELETE /api/shares)", () => {
-  test("requires Basic or API key auth", async () => {
+  test("requires Basic auth", async () => {
     const bucket = new InMemoryBucket();
     const anonymous = new Request(`${HOST}/api/shares`, { method: "GET" });
     expect((await sharesList(makeContext(anonymous, sharesEnv(bucket)))).status).toBe(401);
@@ -122,42 +122,6 @@ describe("shares API (POST/GET/DELETE /api/shares)", () => {
     expect((await sharesList(makeContext(wrongBasic, sharesEnv(bucket)))).status).toBe(401);
     const anonPost = jsonRequest("/api/shares", "POST", { key: "a.txt" }, {}, false);
     expect((await sharesCreate(makeContext(anonPost, sharesEnv(bucket)))).status).toBe(401);
-  });
-
-  test("API key (X-Api-Key) is accepted as an alternative to Basic", async () => {
-    const bucket = new InMemoryBucket();
-    bucket.seed([{ key: "a.txt", body: "A" }]);
-    bucket.seed([
-      {
-        key: "_$flaredrive$/apikeys/record.json",
-        body: JSON.stringify({
-          id: "rec",
-          name: "rec",
-          prefix: "fd_",
-          keyHash: await sha256Hex("fd_secret_key"),
-          createdAt: "2026-01-01T00:00:00.000Z",
-          expiresAt: null,
-        }),
-        contentType: "application/json",
-      },
-    ]);
-    const created = await sharesCreate(
-      makeContext(
-        jsonRequest("/api/shares", "POST", { key: "a.txt" }, { "X-Api-Key": "fd_secret_key" }),
-        sharesEnv(bucket)
-      )
-    );
-    expect(created.status).toBe(200);
-    const body = (await created.json()) as { token: string };
-    expect(typeof body.token).toBe("string");
-
-    const invalid = await sharesCreate(
-      makeContext(
-        jsonRequest("/api/shares", "POST", { key: "a.txt" }, { "X-Api-Key": "fd_wrong" }, false),
-        sharesEnv(bucket)
-      )
-    );
-    expect(invalid.status).toBe(401);
   });
 
   test("creates a share for a file without extract code", async () => {
@@ -222,7 +186,7 @@ describe("shares API (POST/GET/DELETE /api/shares)", () => {
     expect(noKey.status).toBe(400);
     const internal = await sharesCreate(
       makeContext(
-        jsonRequest("/api/shares", "POST", { key: "_$flaredrive$/apikeys/x.json" }),
+        jsonRequest("/api/shares", "POST", { key: "_$flaredrive$/config.json" }),
         sharesEnv(bucket)
       )
     );
@@ -597,7 +561,7 @@ describe("share expiry / revocation / guards", () => {
 
   test("metadata pointing at internal keys is rejected defensively", async () => {
     const bucket = new InMemoryBucket();
-    seedShare(bucket, "internal", { key: "_$flaredrive$/apikeys/x.json" });
+    seedShare(bucket, "internal", { key: "_$flaredrive$/config.json" });
     const response = await callShareGet(bucket, "internal");
     expect(response.status).toBe(404);
   });

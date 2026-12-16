@@ -4,7 +4,6 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 
 import Main from "../../Main";
 import { ClipboardProvider } from "../clipboard";
-import { DEFAULT_FEATURE_FLAGS, useFeatures } from "../features";
 import { useAuth } from "../auth";
 import {
   collectFilesFromDataTransfer,
@@ -19,17 +18,12 @@ import {
   selectDirectoryFiles,
 } from "../transfer";
 import { moveToTrash, restoreTrash } from "../trash";
-import { setLang, strings, translate } from "../strings";
+import { strings, translate } from "../strings";
 
 vi.mock("../auth", () => ({
   useAuth: vi.fn(),
   authFetch: vi.fn(),
 }));
-
-vi.mock("../features", async () => {
-  const actual = await vi.importActual("../features");
-  return { ...actual, useFeatures: vi.fn() };
-});
 
 const mockEnqueue = vi.fn();
 vi.mock("../transferQueue", () => ({
@@ -59,19 +53,14 @@ vi.mock("../trash", () => ({
 
 vi.mock("../../PreviewDialog", () => ({ __esModule: true, default: () => null }));
 vi.mock("../../ShareDialog", () => ({ __esModule: true, default: () => null }));
-vi.mock("../../SitesView", () => ({ __esModule: true, default: () => <div>sites-stub</div> }));
-vi.mock("../../ImagesView", () => ({ __esModule: true, default: () => <div>images-stub</div> }));
 vi.mock("../../TrashView", () => ({ __esModule: true, default: () => <div>trash-stub</div> }));
 vi.mock("../../SharesView", () => ({ __esModule: true, default: () => <div>shares-stub</div> }));
 vi.mock("../../SettingsView", () => ({ __esModule: true, default: () => <div>settings-stub</div> }));
-vi.mock("../../WebDavPanel", () => ({ __esModule: true, default: () => null }));
-vi.mock("../../TextPadDrawer", () => ({ __esModule: true, default: () => null }));
 vi.mock("../../MoveDialog", () => ({ __esModule: true, default: () => null }));
 vi.mock("../../AuthThumbnail", () => ({ __esModule: true, default: () => <span />, LazyThumbnail: () => <span /> }));
 vi.mock("../../MimeIcon", () => ({ __esModule: true, default: () => <span /> }));
 
 const mockUseAuth = useAuth as unknown as Mock;
-const mockUseFeatures = useFeatures as unknown as Mock;
 const mockFetchPath = fetchPath as unknown as Mock;
 const mockSearch = searchFiles as unknown as Mock;
 const mockCopyPaste = copyPaste as unknown as Mock;
@@ -123,7 +112,6 @@ function renderMain(route: any = { kind: "folder", path: "" }, extra: Partial<Re
     onSortChange: vi.fn(),
     route,
     navigate: vi.fn(),
-    onOpenApi: vi.fn(),
     onContentScroll: vi.fn(),
     ...extra,
   };
@@ -147,17 +135,8 @@ beforeAll(() => {
   });
 });
 
-beforeEach(() => {
-  setLang("zh");
-  mockEnqueue.mockReset();
+beforeEach(() => {  mockEnqueue.mockReset();
   mockUseAuth.mockReturnValue({ username: "alice", login: vi.fn(), logout: vi.fn() });
-  mockUseFeatures.mockReturnValue({
-    flags: DEFAULT_FEATURE_FLAGS,
-    sitesHost: null,
-    updateFlags: vi.fn(),
-    refresh: vi.fn(),
-    config: { username: "alice", publicRead: false, sitesHost: null, flags: DEFAULT_FEATURE_FLAGS },
-  });
   mockFetchPath.mockReset();
   mockFetchPath.mockResolvedValue([file, folder, hidden]);
   mockSearch.mockReset();
@@ -203,54 +182,21 @@ describe("Main", () => {
     await waitFor(() => expect(screen.getByText("shares-stub")).toBeInTheDocument());
   });
 
-  test("section switch navigates to trash", async () => {
-    const { props } = renderMain();
-    await waitFor(() => expect(screen.getByText("a.txt")).toBeInTheDocument());
-    fireEvent.click(screen.getByLabelText(strings.trash));
-    expect(props.navigate).toHaveBeenCalledWith({ kind: "trash" });
-  });
-
-  test("sites/images/settings/trash stubs", async () => {
-    const { unmount } = renderMain({ kind: "sites" });
-    await waitFor(() => expect(screen.getByText("sites-stub")).toBeInTheDocument());
-    unmount();
-    const r2 = renderMain({ kind: "images" });
-    await waitFor(() => expect(screen.getByText("images-stub")).toBeInTheDocument());
-    r2.unmount();
-    const r3 = renderMain({ kind: "settings" });
+  test("settings and trash stubs", async () => {
+    const { unmount } = renderMain({ kind: "settings" });
     await waitFor(() => expect(screen.getByText("settings-stub")).toBeInTheDocument());
-    r3.unmount();
+    unmount();
     renderMain({ kind: "trash" });
     await waitFor(() => expect(screen.getByText("trash-stub")).toBeInTheDocument());
   });
 
-  test("disabled sites/images flags bounce back to folder", async () => {
-    mockUseFeatures.mockReturnValue({
-      flags: { ...DEFAULT_FEATURE_FLAGS, sites: false, imageHost: false },
-      sitesHost: null,
-      updateFlags: vi.fn(),
-      refresh: vi.fn(),
-      config: { username: "alice", publicRead: false, sitesHost: null, flags: DEFAULT_FEATURE_FLAGS },
-    });
-    const { props } = renderMain({ kind: "sites" });
-    await waitFor(() =>
-      expect(props.navigate).toHaveBeenCalledWith({ kind: "folder", path: "" })
-    );
-  });
-
-  test("copy path, search scope, create folder, keyboard select/delete", async () => {
+  test("create folder, keyboard select/delete", async () => {
     const onNotify = vi.fn();
     renderMain({ kind: "folder", path: "docs/" }, { onNotify });
     mockFetchPath.mockResolvedValue([file]);
     await waitFor(() => expect(screen.getByText("a.txt")).toBeInTheDocument());
 
-    fireEvent.click(screen.getByLabelText(strings.copyPath));
-    await waitFor(() =>
-      expect(onNotify).toHaveBeenCalledWith(translate("pathCopied"), "success")
-    );
-
-    fireEvent.click(screen.getByText(strings.searchAll));
-    fireEvent.click(screen.getByText(strings.createFolder));
+    fireEvent.click(screen.getAllByText(strings.createFolder)[0]);
     fireEvent.change(screen.getByLabelText(strings.folderName), {
       target: { value: "newdir" },
     });
@@ -318,7 +264,7 @@ describe("Main", () => {
       screen.getByLabelText(translate("fileActionsLabel", { name: "a.txt" }))
     );
     fireEvent.click(screen.getByRole("menuitem", { name: strings.copy }));
-    const pasteBtn = screen.getByRole("button", { name: new RegExp(strings.paste) });
+    const pasteBtn = screen.getAllByRole("button", { name: new RegExp(strings.paste) })[0];
     fireEvent.click(pasteBtn);
     await waitFor(() => expect(mockCopyPaste).toHaveBeenCalled());
   });
@@ -338,20 +284,9 @@ describe("Main", () => {
     fireEvent.keyDown(window, { key: "Delete" });
   });
 
-  test("window file paste and drag overlay", async () => {
-    const onNotify = vi.fn();
-    renderMain({ kind: "folder", path: "" }, { onNotify });
+  test("drag overlay", async () => {
+    renderMain({ kind: "folder", path: "" });
     await waitFor(() => expect(screen.getByText("a.txt")).toBeInTheDocument());
-    const pasted = new File(["x"], "image.png", { type: "image/png" });
-    const pasteEvent = new Event("paste", { bubbles: true, cancelable: true });
-    Object.defineProperty(pasteEvent, "clipboardData", {
-      value: {
-        items: [{ kind: "file", getAsFile: () => pasted }],
-      },
-    });
-    Object.defineProperty(pasteEvent, "target", { value: document.body });
-    window.dispatchEvent(pasteEvent);
-    await waitFor(() => expect(mockEnqueue).toHaveBeenCalled());
 
     mockCollect.mockResolvedValue([new File(["z"], "drop.txt")]);
     const dt = { types: ["Files"], files: [] };

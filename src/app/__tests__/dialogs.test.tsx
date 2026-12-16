@@ -4,11 +4,9 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import ConfirmDialog from "../../ConfirmDialog";
 import CreateFolderDialog from "../../CreateFolderDialog";
 import RenameDialog from "../../RenameDialog";
-import { setLang, strings, translate } from "../strings";
+import { strings, translate } from "../strings";
 
-beforeEach(() => {
-  setLang("zh");
-});
+beforeEach(() => {});
 
 describe("ConfirmDialog", () => {
   test("渲染标题与内容并触发回调", () => {

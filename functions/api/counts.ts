@@ -5,7 +5,7 @@ import {
   normalizeDirKey,
   textResponse,
   verifyBasicAuth,
-} from "./_apikey";
+} from "./_api";
 
 interface CountsEnv {
   BUCKET: R2Bucket;

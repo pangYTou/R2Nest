@@ -9,7 +9,6 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 
 import Main from "../../Main";
 import { ClipboardProvider } from "../clipboard";
-import { DEFAULT_FEATURE_FLAGS, useFeatures } from "../features";
 import { useAuth } from "../auth";
 import {
   collectFilesFromDataTransfer,
@@ -24,18 +23,13 @@ import {
   searchFiles,
 } from "../transfer";
 import { moveToTrash, restoreTrash } from "../trash";
-import { setLang, strings, translate } from "../strings";
+import { strings, translate } from "../strings";
 import type { TransferTask } from "../types";
 
 vi.mock("../auth", () => ({
   useAuth: vi.fn(),
   authFetch: vi.fn(),
 }));
-
-vi.mock("../features", async () => {
-  const actual = await vi.importActual("../features");
-  return { ...actual, useFeatures: vi.fn() };
-});
 
 let mockQueueTasks: TransferTask[] = [];
 const mockEnqueue = vi.fn();
@@ -65,60 +59,14 @@ vi.mock("../trash", () => ({
 
 vi.mock("../../PreviewDialog", () => ({ __esModule: true, default: () => null }));
 vi.mock("../../ShareDialog", () => ({ __esModule: true, default: () => null }));
-vi.mock("../../CollectDialog", () => ({
-  __esModule: true,
-  default: ({ open, folder, onClose }: { open: boolean; folder: { name: string } | null; onClose: () => void }) =>
-    open ? <button onClick={onClose}>{`collect-stub:${folder?.name}`}</button> : null,
-}));
-vi.mock("../../PublishSiteDialog", () => ({
-  __esModule: true,
-  default: ({ open, folder }: { open: boolean; folder: { name?: string } | null }) =>
-    open ? <div>publish-stub:{folder?.name ?? ""}</div> : null,
-}));
-vi.mock("../../PublishPodcastDialog", () => ({
-  __esModule: true,
-  default: ({ open, folder }: { open: boolean; folder: { name?: string } | null }) =>
-    open ? <div>publish-podcast-stub:{folder?.name ?? ""}</div> : null,
-}));
-vi.mock("../../PublishDownloadsDialog", () => ({
-  __esModule: true,
-  default: ({ open, folder }: { open: boolean; folder: { name?: string } | null }) =>
-    open ? <div>publish-downloads-stub:{folder?.name ?? ""}</div> : null,
-}));
-vi.mock("../../PublishDirDialog", () => ({
-  __esModule: true,
-  default: ({ open, folder }: { open: boolean; folder: { name?: string } | null }) =>
-    open ? <div>publish-dir-stub:{folder?.name ?? ""}</div> : null,
-}));
-vi.mock("../../PublishDocsDialog", () => ({
-  __esModule: true,
-  default: ({
-    open,
-    source,
-  }: {
-    open: boolean;
-    source: { kind: string; folder?: { name: string }; files?: Array<{ name: string }>; ignored?: number; title?: string } | null;
-  }) =>
-    open && source ? (
-      <div>
-        publish-docs-stub:{source.kind}:
-        {source.kind === "folder" ? source.folder?.name : `${source.files?.map((f) => f.name).join(",")}|${source.ignored}|${source.title}`}
-      </div>
-    ) : null,
-}));
-vi.mock("../../SitesView", () => ({ __esModule: true, default: () => <div>sites-stub</div> }));
-vi.mock("../../ImagesView", () => ({ __esModule: true, default: () => <div>images-stub</div> }));
 vi.mock("../../TrashView", () => ({ __esModule: true, default: () => <div>trash-stub</div> }));
 vi.mock("../../SharesView", () => ({ __esModule: true, default: () => <div>shares-stub</div> }));
 vi.mock("../../SettingsView", () => ({ __esModule: true, default: () => <div>settings-stub</div> }));
-vi.mock("../../WebDavPanel", () => ({ __esModule: true, default: () => null }));
-vi.mock("../../TextPadDrawer", () => ({ __esModule: true, default: () => null }));
 vi.mock("../../MoveDialog", () => ({ __esModule: true, default: ({ open }: { open: boolean }) => (open ? <div>move-stub</div> : null) }));
 vi.mock("../../AuthThumbnail", () => ({ __esModule: true, default: () => <span />, LazyThumbnail: () => <span /> }));
 vi.mock("../../MimeIcon", () => ({ __esModule: true, default: () => <span /> }));
 
 const mockUseAuth = useAuth as unknown as Mock;
-const mockUseFeatures = useFeatures as unknown as Mock;
 const mockFetchPath = fetchPath as unknown as Mock;
 const mockSearch = searchFiles as unknown as Mock;
 const mockCopyPaste = copyPaste as unknown as Mock;
@@ -161,7 +109,6 @@ function renderMain(route: any = { kind: "folder", path: "" }, extra: Partial<Re
     onSortChange: vi.fn(),
     route,
     navigate: vi.fn(),
-    onOpenApi: vi.fn(),
     onContentScroll: vi.fn(),
     ...extra,
   };
@@ -188,18 +135,9 @@ beforeAll(() => {
   });
 });
 
-beforeEach(() => {
-  setLang("zh");
-  mockQueueTasks = [];
+beforeEach(() => {  mockQueueTasks = [];
   mockEnqueue.mockReset();
   mockUseAuth.mockReturnValue({ username: "alice", login: vi.fn(), logout: vi.fn() });
-  mockUseFeatures.mockReturnValue({
-    flags: DEFAULT_FEATURE_FLAGS,
-    sitesHost: null,
-    updateFlags: vi.fn(),
-    refresh: vi.fn(),
-    config: { username: "alice", publicRead: false, sitesHost: null, flags: DEFAULT_FEATURE_FLAGS },
-  });
   mockFetchPath.mockReset();
   mockFetchPath.mockResolvedValue([file, folder]);
   mockSearch.mockReset();
@@ -359,58 +297,6 @@ describe("Main 上下文菜单动作", () => {
     fireEvent.click(screen.getByText(strings.cancel));
   });
 
-  test("文件夹菜单「收集文件」打开收集对话框，文件没有该项", async () => {
-    renderMain();
-    await waitFor(() => expect(screen.getByText("docs")).toBeInTheDocument());
-    fireEvent.click(screen.getByLabelText(translate("fileActionsLabel", { name: "a.txt" })));
-    expect(screen.queryByRole("menuitem", { name: strings.collectFiles })).not.toBeInTheDocument();
-    fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
-    fireEvent.click(screen.getByLabelText(translate("fileActionsLabel", { name: "docs" })));
-    fireEvent.click(screen.getByRole("menuitem", { name: strings.collectFiles }));
-    await waitFor(() => expect(screen.getByText("collect-stub:docs")).toBeInTheDocument());
-    fireEvent.click(screen.getByText("collect-stub:docs"));
-    await waitFor(() => expect(screen.queryByText("collect-stub:docs")).not.toBeInTheDocument());
-  });
-
-  test("文件夹菜单发布为静态站打开对话框", async () => {
-    renderMain();
-    await waitFor(() => expect(screen.getByText("docs")).toBeInTheDocument());
-    fireEvent.click(screen.getByLabelText(translate("fileActionsLabel", { name: "docs" })));
-    fireEvent.click(screen.getByRole("menuitem", { name: strings.publishAsSite }));
-    await waitFor(() => expect(screen.getByText("publish-stub:docs")).toBeInTheDocument());
-  });
-
-  test("文件夹菜单发布为文档站打开对话框（取当前层 .md）", async () => {
-    renderMain();
-    await waitFor(() => expect(screen.getByText("docs")).toBeInTheDocument());
-    fireEvent.click(screen.getByLabelText(translate("fileActionsLabel", { name: "docs" })));
-    fireEvent.click(screen.getByRole("menuitem", { name: strings.publishAsDocs }));
-    await waitFor(() => expect(screen.getByText("publish-docs-stub:folder:docs")).toBeInTheDocument());
-  });
-
-  test("文件夹菜单发布为公开目录打开对话框", async () => {
-    renderMain();
-    await waitFor(() => expect(screen.getByText("docs")).toBeInTheDocument());
-    fireEvent.click(screen.getByLabelText(translate("fileActionsLabel", { name: "docs" })));
-    fireEvent.click(screen.getByRole("menuitem", { name: strings.publishAsDir }));
-    await waitFor(() => expect(screen.getByText("publish-dir-stub:docs")).toBeInTheDocument());
-  });
-
-  test("文件夹菜单发布为播客打开对话框", async () => {
-    renderMain();
-    await waitFor(() => expect(screen.getByText("docs")).toBeInTheDocument());
-    fireEvent.click(screen.getByLabelText(translate("fileActionsLabel", { name: "docs" })));
-    fireEvent.click(screen.getByRole("menuitem", { name: strings.publishAsPodcast }));
-    await waitFor(() => expect(screen.getByText("publish-podcast-stub:docs")).toBeInTheDocument());
-  });
-
-  test("文件夹菜单发布为软件下载页打开对话框", async () => {
-    renderMain();
-    await waitFor(() => expect(screen.getByText("docs")).toBeInTheDocument());
-    fireEvent.click(screen.getByLabelText(translate("fileActionsLabel", { name: "docs" })));
-    fireEvent.click(screen.getByRole("menuitem", { name: strings.publishAsDownloads }));
-    await waitFor(() => expect(screen.getByText("publish-downloads-stub:docs")).toBeInTheDocument());
-  });
 });
 
 describe("Main 删除-撤销/重试闭环", () => {
@@ -553,58 +439,6 @@ describe("Main 多选工具栏", () => {
 });
 
 
-  test("单选文件夹 → 发布为静态站", async () => {
-    renderMain();
-    await waitFor(() => expect(screen.getByText("docs")).toBeInTheDocument());
-    fireEvent.click(screen.getByLabelText(translate("selectFileLabel", { name: "docs" })));
-    const toolbar = document.querySelector(".MuiToolbar-root")!;
-    fireEvent.click(within(toolbar as HTMLElement).getByRole("button", { name: strings.publishAsSite }));
-    await waitFor(() => expect(screen.getByText("publish-stub:docs")).toBeInTheDocument());
-  });
-
-  test("多选含 .md → 发布为文档站（忽略非 md）", async () => {
-    const md = { ...file, key: "note.md", name: "note.md", contentType: "text/markdown" };
-    mockFetchPath.mockResolvedValue([file, md, folder]);
-    renderMain();
-    await waitFor(() => expect(screen.getByText("note.md")).toBeInTheDocument());
-    fireEvent.click(screen.getByLabelText(translate("selectFileLabel", { name: "a.txt" })));
-    const toolbar = document.querySelector(".MuiToolbar-root")!;
-    expect(within(toolbar as HTMLElement).getByRole("button", { name: strings.publishAsDocs })).toBeDisabled();
-    fireEvent.click(screen.getByLabelText(translate("selectFileLabel", { name: "note.md" })));
-    fireEvent.click(within(toolbar as HTMLElement).getByRole("button", { name: strings.publishAsDocs }));
-    await waitFor(() =>
-      expect(
-        screen.getByText(`publish-docs-stub:files:note.md|1|${translate("siteDocsHeading")}`)
-      ).toBeInTheDocument()
-    );
-  });
-
-  test("单选文件夹 → 发布为文档站", async () => {
-    renderMain();
-    await waitFor(() => expect(screen.getByText("docs")).toBeInTheDocument());
-    fireEvent.click(screen.getByLabelText(translate("selectFileLabel", { name: "docs" })));
-    const toolbar = document.querySelector(".MuiToolbar-root")!;
-    fireEvent.click(within(toolbar as HTMLElement).getByRole("button", { name: strings.publishAsDocs }));
-    await waitFor(() => expect(screen.getByText("publish-docs-stub:folder:docs")).toBeInTheDocument());
-  });
-
-  test("单选文件夹 → 发布为公开目录", async () => {
-    renderMain();
-    await waitFor(() => expect(screen.getByText("docs")).toBeInTheDocument());
-    fireEvent.click(screen.getByLabelText(translate("selectFileLabel", { name: "docs" })));
-    const toolbar = document.querySelector(".MuiToolbar-root")!;
-    fireEvent.click(within(toolbar as HTMLElement).getByRole("button", { name: strings.publishAsDir }));
-    await waitFor(() => expect(screen.getByText("publish-dir-stub:docs")).toBeInTheDocument());
-  });
-
-  test("单选文件夹 → 发布为软件下载页", async () => {
-    renderMain();
-    await waitFor(() => expect(screen.getByText("docs")).toBeInTheDocument());
-    fireEvent.click(screen.getByLabelText(translate("selectFileLabel", { name: "docs" })));
-    const toolbar = document.querySelector(".MuiToolbar-root")!;
-    fireEvent.click(within(toolbar as HTMLElement).getByRole("button", { name: strings.publishAsDownloads }));
-    await waitFor(() => expect(screen.getByText("publish-downloads-stub:docs")).toBeInTheDocument());
-  });
 
 describe("Main 空目录入口", () => {
   test("空目录展示上传/新建入口，上传按钮触发文件选择并入队", async () => {
@@ -618,7 +452,7 @@ describe("Main 空目录入口", () => {
     });
     try {
       renderMain();
-      // 空目录 EmptyState 的上传按钮（ExplorerBar 的按钮 aria-label 是「上传文件」）
+      // 空目录 EmptyState 的上传按钮
       const emptyBox = await waitFor(() => {
         const hint = screen.getByText(strings.noFilesHint);
         return hint.closest("div")!.parentElement as HTMLElement;
@@ -652,57 +486,6 @@ describe("Main 空目录入口", () => {
     } finally {
       vi.useRealTimers();
     }
-  });
-});
-
-describe("Main 最近文件入口", () => {
-  test("打开最近的文件：导航到父目录并触发打开", async () => {
-    localStorage.setItem(
-      "flaredrive.recent",
-      JSON.stringify([{ key: "x.bin", name: "x.bin", isDir: false, at: 1 }])
-    );
-    mockFetchPath.mockResolvedValue([
-      file,
-      folder,
-      { key: "x.bin", name: "x.bin", isDir: false, size: 1, uploaded: "2026", contentType: "application/octet-stream" },
-    ]);
-    renderMain();
-    await waitFor(() => expect(screen.getByText(strings.recent)).toBeInTheDocument());
-    fireEvent.click(screen.getByText(strings.recent));
-    const items = await screen.findAllByRole("menuitem");
-    const target = items.find((i) => i.textContent === "x.bin");
-    expect(target).toBeTruthy();
-    fireEvent.click(target!);
-    await waitFor(() => expect(mockOpen).toHaveBeenCalledWith("x.bin"));
-  });
-
-  test("最近条目缺失时提示", async () => {
-    const onNotify = vi.fn();
-    localStorage.setItem(
-      "flaredrive.recent",
-      JSON.stringify([{ key: "gone.txt", name: "gone.txt", isDir: false, at: 1 }])
-    );
-    renderMain({ kind: "folder", path: "" }, { onNotify });
-    await waitFor(() => expect(screen.getByText(strings.recent)).toBeInTheDocument());
-    fireEvent.click(screen.getByText(strings.recent));
-    const item = await screen.findByText("gone.txt");
-    fireEvent.click(item);
-    await waitFor(() => expect(onNotify).toHaveBeenCalledWith(translate("recentMissing"), "error"));
-  });
-
-  test("最近的目录直接导航", async () => {
-    localStorage.setItem(
-      "flaredrive.recent",
-      JSON.stringify([{ key: "docs", name: "docs", isDir: true, at: 1 }])
-    );
-    const { props } = renderMain();
-    await waitFor(() => expect(screen.getByText(strings.recent)).toBeInTheDocument());
-    fireEvent.click(screen.getByText(strings.recent));
-    const items = await screen.findAllByRole("menuitem");
-    const target = items.find((i) => (i.textContent || "").startsWith("docs"));
-    expect(target).toBeTruthy();
-    fireEvent.click(target!);
-    expect(props.navigate).toHaveBeenCalledWith({ kind: "folder", path: "docs/" });
   });
 });
 

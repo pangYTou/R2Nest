@@ -7,26 +7,13 @@ import { describe, expect, test } from "vitest";
 
 import { withUtf8Charset } from "../../../functions/_contentType";
 import { onRequestGet as shareOnGet, onRequestHead as shareOnHead } from "../../../functions/share/[[token]]";
-import { onRequestGet as downloadOnGet } from "../../../functions/api/download";
 import { onRequest as webdavOnRequest } from "../../../functions/webdav/protocol";
 import { InMemoryBucket, basicAuthHeader, makeContext } from "../testInMemoryBucket";
 
 const HOST = "http://drive.example.com";
-const API_KEY = "fd_test_key_1234567890";
-const KEYS_PREFIX = "_$flaredrive$/apikeys/";
 const SHARES_PREFIX = "_$flaredrive$/shares/";
 const FILE_KEY = "docs/中文说明.txt";
 const CJK_BODY = "Hello from QA round 2 — 测试内容 123";
-
-async function sha256Hex(value: string): Promise<string> {
-  const digest = await crypto.subtle.digest(
-    "SHA-256",
-    new TextEncoder().encode(value)
-  );
-  return Array.from(new Uint8Array(digest))
-    .map((b) => b.toString(16).padStart(2, "0"))
-    .join("");
-}
 
 function makeEnv(bucket: InMemoryBucket, extra: Record<string, unknown> = {}) {
   return {
@@ -35,23 +22,6 @@ function makeEnv(bucket: InMemoryBucket, extra: Record<string, unknown> = {}) {
     WEBDAV_PASSWORD: "pass",
     ...extra,
   };
-}
-
-async function seedApiKey(bucket: InMemoryBucket) {
-  bucket.seed([
-    {
-      key: `${KEYS_PREFIX}testrecord.json`,
-      body: JSON.stringify({
-        id: "testrecord",
-        name: "test",
-        prefix: "fd_",
-        keyHash: await sha256Hex(API_KEY),
-        createdAt: "2026-01-01T00:00:00.000Z",
-        expiresAt: null,
-      }),
-      contentType: "application/json",
-    },
-  ]);
 }
 
 /** 端到端种子：文本对象（无 charset）+ 对应分享元数据。 */
@@ -138,22 +108,6 @@ describe("share GET/HEAD 文本响应补 charset", () => {
     const request = new Request(`${HOST}/share/${token}?raw=1`);
     const response = await shareOnGet(makeContext(request, { BUCKET: bucket.asBucket() }, { token }));
     expect(response.headers.get("Content-Type")).toBe("image/png");
-  });
-});
-
-describe("api/download 文本响应补 charset", () => {
-  test("中文文本文件下载 Content-Type 带 charset", async () => {
-    const bucket = new InMemoryBucket();
-    await seedApiKey(bucket);
-    await seedSharedTextFile(bucket, "unused");
-    const request = new Request(`${HOST}/api/download?path=${encodeURIComponent(FILE_KEY)}`, {
-      headers: { "X-Api-Key": API_KEY },
-    });
-    const response = await downloadOnGet(
-      makeContext(request, makeEnv(bucket))
-    );
-    expect(response.status).toBe(200);
-    expect(response.headers.get("Content-Type")).toBe("text/plain; charset=utf-8");
   });
 });
 

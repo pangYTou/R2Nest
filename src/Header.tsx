@@ -3,6 +3,7 @@ import { alpha } from "@mui/material/styles";
 import { translate } from "./app/strings";
 import {
   Badge,
+  Box,
   IconButton,
   InputAdornment,
   InputBase,
@@ -18,17 +19,14 @@ import {
   Close as CloseIcon,
   CloudUpload as CloudUploadIcon,
   DarkMode as DarkModeIcon,
-  Language as LanguageIcon,
   LightMode as LightModeIcon,
   Logout as LogoutIcon,
   Search as SearchIcon,
   Settings as SettingsIcon,
   SettingsBrightness as SystemThemeIcon,
-  VpnKey as ApiIcon,
 } from "@mui/icons-material";
 
-import { useFeatures } from "./app/features";
-import { getLang, Lang, setLang, APP_NAME, strings } from "./app/strings";
+import { APP_NAME, strings } from "./app/strings";
 import { ThemeModePreference } from "./app/prefs";
 import { Z_INDEX, warmShadow } from "./app/theme";
 import { useTransferQueue } from "./app/transferQueue";
@@ -40,7 +38,6 @@ function Header({
   username,
   onLogout,
   onOpenTransfers,
-  onOpenApi,
   onOpenSettings,
   themeMode,
   onThemeModeChange,
@@ -53,7 +50,6 @@ function Header({
   username: string | null;
   onLogout: () => void;
   onOpenTransfers: () => void;
-  onOpenApi: () => void;
   onOpenSettings: () => void;
   themeMode: ThemeModePreference;
   onThemeModeChange: (mode: ThemeModePreference) => void;
@@ -62,9 +58,7 @@ function Header({
 }) {
   const [accountAnchor, setAccountAnchor] = useState<null | HTMLElement>(null);
   const [themeAnchor, setThemeAnchor] = useState<null | HTMLElement>(null);
-  const [langAnchor, setLangAnchor] = useState<null | HTMLElement>(null);
   const transferQueue = useTransferQueue();
-  const { flags } = useFeatures();
 
   const activeTasks = transferQueue.filter((task) =>
     ["pending", "in-progress", "paused"].includes(task.status)
@@ -82,10 +76,10 @@ function Header({
       component="header"
       disableGutters
       sx={{
-        px: 1.5,
+        px: { xs: 1.25, sm: 2 },
         py: 0.75,
-        gap: 0.75,
-        minHeight: 56,
+        gap: { xs: 0.5, sm: 1 },
+        minHeight: 60,
         backgroundColor: "background.paper",
         borderBottom: "1px solid",
         borderColor: "divider",
@@ -93,12 +87,12 @@ function Header({
         transition:
           "box-shadow 0.2s ease, background-color 0.2s ease, backdrop-filter 0.2s ease",
         boxShadow: elevated
-          ? (theme) => warmShadow(theme.palette.mode === "dark", "0 2px 12px", 0.1)
+          ? (theme) =>
+              warmShadow(theme.palette.mode === "dark", "0 2px 12px", 0.08)
           : "none",
-        // 滚动后顶栏毛玻璃：半透明纸色 + 模糊；不支持 backdrop-filter 时回退纯色
         ...(elevated && {
           backgroundColor: (theme) =>
-            alpha(theme.palette.background.paper, 0.82),
+            alpha(theme.palette.background.paper, 0.88),
           backdropFilter: "blur(12px)",
           WebkitBackdropFilter: "blur(12px)",
           "@supports not (backdrop-filter: blur(1px))": {
@@ -108,20 +102,49 @@ function Header({
         zIndex: Z_INDEX.listHeader,
       }}
     >
-      {onOpenNavigation && <IconButton aria-label={strings.navigation} onClick={onOpenNavigation} sx={{ "@media (min-width:1024px)": { display: "none" } }}><MenuIcon /></IconButton>}
-      <Typography
-        variant="h6"
+      {onOpenNavigation && (
+        <IconButton
+          aria-label={strings.navigation}
+          onClick={onOpenNavigation}
+          sx={{ "@media (min-width:1024px)": { display: "none" } }}
+        >
+          <MenuIcon />
+        </IconButton>
+      )}
+      <Box
         sx={{
-          display: { xs: "none", sm: "block" },
-          fontWeight: 800,
-          whiteSpace: "nowrap",
-          color: "primary.main",
-          letterSpacing: "-0.03em",
+          display: "flex",
+          alignItems: "center",
+          gap: 1,
           mr: 0.5,
+          flexShrink: 0,
         }}
       >
-        {APP_NAME}
-      </Typography>
+        <Box
+          component="span"
+          aria-hidden
+          sx={{ display: "grid", placeItems: "center", color: "primary.main" }}
+        >
+          <svg viewBox="0 0 64 64" width="27" height="27">
+            <path
+              d="M16 50C8.3 50 2 44.4 2 37.5C2 31 7 25.5 13.8 24.6C16.2 16 23.6 9.5 32.5 9.5C41.6 9.5 49.2 16.3 51.3 25.2C57.2 27 61.5 32.3 61.5 38.4C61.5 45.1 55.9 50 48.6 50Z"
+              fill="currentColor"
+            />
+          </svg>
+        </Box>
+        <Typography
+          variant="h6"
+          sx={{
+            display: { xs: "none", sm: "block" },
+            fontWeight: 800,
+            whiteSpace: "nowrap",
+            color: "text.primary",
+            letterSpacing: "-0.02em",
+          }}
+        >
+          {APP_NAME}
+        </Typography>
+      </Box>
 
       <InputBase
         id="flaredrive-search"
@@ -164,63 +187,33 @@ function Header({
           borderColor: "divider",
           borderRadius: "10px",
           padding: "4px 12px",
-          marginLeft: 0.5,
-          maxWidth: 640,
+          marginLeft: { xs: 0, sm: 0.5 },
+          maxWidth: 620,
           flex: 1,
           minWidth: 0,
           transition: "border-color 0.15s ease, box-shadow 0.15s ease",
           "&:hover": {
-            borderColor: (theme) => `${theme.palette.primary.main}66`,
+            borderColor: "divider",
           },
           "&.Mui-focused": {
             borderColor: "primary.main",
-            boxShadow: (theme) =>
-              `0 0 0 3px ${theme.palette.primary.main}29`,
+            boxShadow: (theme) => `0 0 0 3px ${theme.palette.primary.main}24`,
             backgroundColor: "background.paper",
           },
         }}
       />
 
       <Tooltip title={strings.transfers}>
-        <IconButton aria-label={strings.transfers} onClick={onOpenTransfers}>
+        <IconButton
+          aria-label={strings.transfers}
+          onClick={onOpenTransfers}
+          sx={{ ml: "auto" }}
+        >
           <Badge badgeContent={activeTasks} color="primary">
             <CloudUploadIcon />
           </Badge>
         </IconButton>
       </Tooltip>
-
-      <Tooltip title={strings.language}>
-        <IconButton
-          aria-label={strings.language}
-          sx={{ display: { xs: "none", sm: "inline-flex" } }}
-          onClick={(event) => setLangAnchor(event.currentTarget)}
-        >
-          <LanguageIcon />
-        </IconButton>
-      </Tooltip>
-      <Menu
-        anchorEl={langAnchor}
-        open={Boolean(langAnchor)}
-        onClose={() => setLangAnchor(null)}
-      >
-        {(
-          [
-            ["zh", strings.langZh],
-            ["en", strings.langEn],
-          ] as Array<[Lang, string]>
-        ).map(([value, label]) => (
-          <MenuItem
-            key={value}
-            selected={getLang() === value}
-            onClick={() => {
-              setLang(value);
-              setLangAnchor(null);
-            }}
-          >
-            {label}
-          </MenuItem>
-        ))}
-      </Menu>
 
       <Tooltip title={strings.theme}>
         <IconButton
@@ -276,23 +269,20 @@ function Header({
         open={Boolean(accountAnchor)}
         onClose={() => setAccountAnchor(null)}
       >
-        <MenuItem sx={{ display: { sm: "none" } }} onClick={() => { setLangAnchor(accountAnchor); setAccountAnchor(null); }}><LanguageIcon sx={{ mr: 1 }} />{strings.language}</MenuItem>
-        <MenuItem sx={{ display: { sm: "none" } }} onClick={() => { setThemeAnchor(accountAnchor); setAccountAnchor(null); }}><ThemeModeIcon sx={{ mr: 1 }} />{strings.theme}</MenuItem>
+        <MenuItem
+          sx={{ display: { sm: "none" } }}
+          onClick={() => {
+            setThemeAnchor(accountAnchor);
+            setAccountAnchor(null);
+          }}
+        >
+          <ThemeModeIcon sx={{ mr: 1 }} />
+          {strings.theme}
+        </MenuItem>
         {username && (
           <MenuItem disabled>
             <AccountCircleIcon sx={{ marginRight: 1 }} />
             {translate("loggedInAs", { name: username })}
-          </MenuItem>
-        )}
-        {username && flags.apiKey && (
-          <MenuItem
-            onClick={() => {
-              setAccountAnchor(null);
-              onOpenApi();
-            }}
-          >
-            <ApiIcon sx={{ marginRight: 1 }} />
-            {strings.apiKeys}
           </MenuItem>
         )}
         {username && (

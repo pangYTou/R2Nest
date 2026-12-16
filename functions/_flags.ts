@@ -1,39 +1,19 @@
-// Same internal prefix as shares / API keys / site config. Keep this file free of
-// _apikey imports so authorizeApiKey can load flags without a cycle.
+// Internal prefix shared by shares / trash / config. Keep this file free of
+// helper imports so low-level modules can load flags without cycles.
 export const CONFIG_KEY = "_$flaredrive$/config.json";
 
-export type FeatureFlagName =
-  | "webdav"
-  | "mcp"
-  | "apiKey"
-  | "sites"
-  | "imageHost";
+export type FeatureFlagName = "webdav";
 
 export interface FeatureFlags {
   webdav: boolean;
-  mcp: boolean;
-  apiKey: boolean;
-  sites: boolean;
-  imageHost: boolean;
 }
 
-export const FEATURE_FLAG_NAMES: FeatureFlagName[] = [
-  "webdav",
-  "mcp",
-  "apiKey",
-  "sites",
-  "imageHost",
-];
+export const FEATURE_FLAG_NAMES: FeatureFlagName[] = ["webdav"];
 
-/** Product default: every switch on until the owner persists otherwise. */
-export const DEFAULT_FEATURE_FLAGS: FeatureFlags = {
-  webdav: true,
-  mcp: true,
-  apiKey: true,
-  sites: true,
-  imageHost: true,
-};
+/** Product default: WebDAV on until the owner persists otherwise. */
+export const DEFAULT_FEATURE_FLAGS: FeatureFlags = { webdav: true };
 
+/** 历史协议头：保留旧名称，避免仍在用旧前端缓存的页面被拒。 */
 export const UI_CLIENT_HEADER = "X-Davflare-UI";
 
 export function normalizeFeatureFlags(raw: unknown): FeatureFlags {
@@ -41,14 +21,9 @@ export function normalizeFeatureFlags(raw: unknown): FeatureFlags {
     raw && typeof raw === "object" && !Array.isArray(raw)
       ? (raw as Record<string, unknown>)
       : {};
-  const pick = (key: FeatureFlagName): boolean =>
-    typeof src[key] === "boolean" ? src[key] : DEFAULT_FEATURE_FLAGS[key];
   return {
-    webdav: pick("webdav"),
-    mcp: pick("mcp"),
-    apiKey: pick("apiKey"),
-    sites: pick("sites"),
-    imageHost: pick("imageHost"),
+    webdav:
+      typeof src.webdav === "boolean" ? src.webdav : DEFAULT_FEATURE_FLAGS.webdav,
   };
 }
 
@@ -111,30 +86,18 @@ export function isDriveWebDavPath(pathname: string): boolean {
   return pathname === "/webdav" || pathname.startsWith("/webdav/");
 }
 
-export function isDriveMcpPath(pathname: string): boolean {
-  return pathname === "/mcp" || pathname.startsWith("/mcp/");
-}
-
 /**
- * Drive-host product gates. WebDAV clients get 404 when the switch is off;
- * the web file manager keeps using /webdav via X-Davflare-UI (session I/O).
- * MCP is unusable if either the MCP switch or the API Key switch is off.
+ * Drive-host product gate. External WebDAV clients get 404 when the switch is
+ * off; the web file manager keeps using /webdav via X-Davflare-UI.
  */
 export function gateDriveProductRoute(
   pathname: string,
   flags: FeatureFlags,
   request: Request
 ): Response | null {
-  if (isDriveWebDavPath(pathname)) {
-    if (!flags.webdav && !isInternalWebIo(request)) {
-      return featureDisabledResponse();
-    }
-    return null;
-  }
-  if (isDriveMcpPath(pathname)) {
-    if (!flags.mcp || !flags.apiKey) {
-      return featureDisabledResponse();
-    }
+  if (!isDriveWebDavPath(pathname)) return null;
+  if (!flags.webdav && !isInternalWebIo(request)) {
+    return featureDisabledResponse();
   }
   return null;
 }

@@ -6,48 +6,16 @@ function setHash(hash: string) {
   window.location.hash = hash;
 }
 
-async function flushEvents() {
-  await act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 0));
-  });
-}
-
 describe("useHashRoute extras", () => {
   beforeEach(() => {
     setHash("");
     window.history.replaceState(null, "", window.location.pathname);
   });
 
-  test("#/sites 解析为站点分区", () => {
-    setHash("#/sites");
-    const { result } = renderHook(() => useHashRoute());
-    expect(result.current[0]).toEqual({ kind: "sites" });
-  });
-
-  test("#/images 与 #/settings 解析为对应分区", () => {
-    setHash("#/images");
-    const images = renderHook(() => useHashRoute());
-    expect(images.result.current[0]).toEqual({ kind: "images" });
-    images.unmount();
-
+  test("#/settings 解析为设置分区", () => {
     setHash("#/settings");
-    const settings = renderHook(() => useHashRoute());
-    expect(settings.result.current[0]).toEqual({ kind: "settings" });
-    settings.unmount();
-  });
-
-  test("#/mcp 解析为 MCP 试玩台", () => {
-    setHash("#/mcp");
     const { result } = renderHook(() => useHashRoute());
-    expect(result.current[0]).toEqual({ kind: "mcp" });
-  });
-
-  test("navigate 到 sites", async () => {
-    const { result } = renderHook(() => useHashRoute());
-    act(() => result.current[1]({ kind: "sites" }));
-    expect(window.location.hash).toBe("#/sites");
-    await flushEvents();
-    expect(result.current[0]).toEqual({ kind: "sites" });
+    expect(result.current[0]).toEqual({ kind: "settings" });
   });
 
   test("navigate 到相同 hash 直接更新状态", () => {

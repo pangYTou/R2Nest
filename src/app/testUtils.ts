@@ -1,19 +1,18 @@
-import { type Mock } from "vitest";
 /**
  * 共享测试工具：供 src/app/__tests__ 下的测试套件复用。
  *
- * 注意：本文件位于 __tests__ 目录之外（CRA 的 testMatch 会把 __tests__ 下
- * 所有文件当作测试套件），也不计入 collectCoverageFrom 覆盖率。
+ * 注意：本文件位于 __tests__ 目录之外（Vitest 会收集测试文件），
+ * 也不计入覆盖率。
  */
-import type { JsonRpcRequest } from "../../functions/_mcp";
+import { type Mock } from "vitest";
 
 /* ------------------------------------------------------------------ *
  * Response 工厂
  * ------------------------------------------------------------------ */
 
 /**
- * 纯对象 Response mock：前端 client 模块（share/trash/apikeys/sites/images/
- * transfer/features 等）只依赖 ok/status/headers.get/json/text 这几个成员。
+ * 纯对象 Response mock：前端 client 模块（share/trash/transfer/features 等）
+ * 只依赖 ok/status/headers.get/json/text 这几个成员。
  *
  * 失败分支（ok=false）时 text() 返回 JSON 序列化结果；需要空文本或自定义
  * 错误文案时用 mockError()。
@@ -28,7 +27,7 @@ export function jsonResponse(body: unknown, ok = true, status = 200): Response {
   } as unknown as Response;
 }
 
-/** 真 Response 工厂：后端 functions 直测 / MCP 用（状态码、headers、流语义与运行时一致）。 */
+/** 真 Response 工厂：后端 functions 直测用（状态码、headers、流语义与运行时一致）。 */
 export function httpJsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
     status,
@@ -162,20 +161,4 @@ export function propfindResponse(entries: PropfindEntry[], ok = true): Response 
   } as unknown as Response;
 }
 
-/* ------------------------------------------------------------------ *
- * MCP JSON-RPC
- * ------------------------------------------------------------------ */
 
-/** 构造 JSON-RPC 请求体（hasId=false 模拟 notification）。 */
-export function rpc(
-  partial: Partial<JsonRpcRequest> & { method: string }
-): JsonRpcRequest {
-  const hasId = partial.hasId !== undefined ? partial.hasId : true;
-  return {
-    jsonrpc: "2.0",
-    id: hasId ? (partial.id ?? 1) : undefined,
-    method: partial.method,
-    params: partial.params,
-    hasId,
-  };
-}

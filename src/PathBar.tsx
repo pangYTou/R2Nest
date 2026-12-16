@@ -1,7 +1,9 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import {
   Box,
   Breadcrumbs,
+  Button,
+  ButtonGroup,
   IconButton,
   Link,
   Menu,
@@ -13,19 +15,20 @@ import {
 } from "@mui/material";
 import {
   ArrowBack as ArrowBackIcon,
-  ContentCopy as ContentCopyIcon,
-  ExpandMore as ExpandMoreIcon,
-  Folder as FolderIcon,
-  PushPinOutlined,
+  ArrowDropDown as ArrowDropDownIcon,
+  ContentPaste as ContentPasteIcon,
+  CloudUpload as CloudUploadIcon,
+  CreateNewFolder as CreateNewFolderIcon,
+  GridView as GridViewIcon,
   PushPin,
+  PushPinOutlined,
+  Sort as SortIcon,
+  ViewList as ViewListIcon,
 } from "@mui/icons-material";
 
 import { normalizeFolderPath, useFolderShortcuts } from "./app/shortcuts";
-import { NotifyFn } from "./app/notify";
-import { warmShadow } from "./app/theme";
+import { SortField, SortPref, ViewMode } from "./app/prefs";
 import { strings, translate } from "./app/strings";
-import { fetchPath } from "./app/transfer";
-import { FileItem } from "./app/types";
 
 export type SearchScope = "folder" | "global";
 
@@ -36,7 +39,16 @@ function PathBar({
   searchScope,
   onSearchScopeChange,
   searchQuery,
-  onNotify,
+  view,
+  onViewChange,
+  sort,
+  onSortChange,
+  onUploadFile,
+  onUploadFolder,
+  onCreateFolder,
+  onPaste,
+  canPaste = false,
+  clipboardCount = 0,
 }: {
   cwd: string;
   onNavigate: (path: string) => void;
@@ -44,45 +56,92 @@ function PathBar({
   searchScope: SearchScope;
   onSearchScopeChange: (scope: SearchScope) => void;
   searchQuery: string;
-  onNotify: NotifyFn;
+  view: ViewMode;
+  onViewChange: (view: ViewMode) => void;
+  sort: SortPref;
+  onSortChange: (sort: SortPref) => void;
+  onUploadFile: () => void;
+  onUploadFolder: () => void;
+  onCreateFolder: () => void;
+  onPaste?: () => void;
+  canPaste?: boolean;
+  clipboardCount?: number;
 }) {
   const shortcuts = useFolderShortcuts();
-  const pinned = shortcuts.items.some(item => item.path === normalizeFolderPath(cwd));
   const parts = cwd.replace(/\/$/, "").split("/").filter(Boolean);
   const atRoot = parts.length === 0;
-  const pathText = atRoot ? "/" : `/${parts.join("/")}/`;
-  const parentPath =
-    atRoot || parts.length === 1 ? "" : `${parts.slice(0, -1).join("/")}/`;
-  const [siblingsAnchor, setSiblingsAnchor] = useState<null | HTMLElement>(null);
-  const [siblings, setSiblings] = useState<FileItem[] | null>(null);
-  const openSiblings = async (event: React.MouseEvent<HTMLButtonElement>) => {
-    setSiblingsAnchor(event.currentTarget);
-    setSiblings(null);
-    try {
-      const items = await fetchPath(parentPath);
-      setSiblings(items.filter((item) => item.isDir));
-    } catch {
-      setSiblings([]);
-    }
-  };
-  const copyPath = async () => {
-    try {
-      await navigator.clipboard.writeText(pathText);
-      onNotify(translate("pathCopied"), "success");
-    } catch {
-      onNotify(translate("copyFailed"), "error");
-    }
+  const pinned = shortcuts.items.some(
+    (item) => item.path === normalizeFolderPath(cwd)
+  );
+  const title = atRoot ? strings.allFiles : parts[parts.length - 1];
+  const [sortAnchor, setSortAnchor] = useState<null | HTMLElement>(null);
+  const [uploadAnchor, setUploadAnchor] = useState<null | HTMLElement>(null);
+
+  const changeSort = (field: SortField) => {
+    onSortChange({
+      field,
+      order: sort.field === field && sort.order === "asc" ? "desc" : "asc",
+    });
+    setSortAnchor(null);
   };
 
+  const sortLabel =
+    sort.field === "name"
+      ? translate("sortByName")
+      : sort.field === "size"
+        ? translate("sortBySize")
+        : translate("sortByDate");
+
+  const sortMenu = (
+    <Menu
+      anchorEl={sortAnchor}
+      open={Boolean(sortAnchor)}
+      onClose={() => setSortAnchor(null)}
+    >
+      <MenuItem onClick={() => changeSort("name")}>
+        {translate("sortByName")}
+        {sort.field === "name" ? (sort.order === "asc" ? " ↑" : " ↓") : ""}
+      </MenuItem>
+      <MenuItem onClick={() => changeSort("size")}>
+        {translate("sortBySize")}
+        {sort.field === "size" ? (sort.order === "asc" ? " ↑" : " ↓") : ""}
+      </MenuItem>
+      <MenuItem onClick={() => changeSort("date")}>
+        {translate("sortByDate")}
+        {sort.field === "date" ? (sort.order === "asc" ? " ↑" : " ↓") : ""}
+      </MenuItem>
+      <MenuItem
+        onClick={() => {
+          onSortChange({
+            ...sort,
+            order: sort.order === "asc" ? "desc" : "asc",
+          });
+          setSortAnchor(null);
+        }}
+      >
+        {strings.toggleAscDesc}
+      </MenuItem>
+    </Menu>
+  );
+
   return (
-    <Box sx={{ px: 1.5, pb: 1.25, pt: 0.25 }}>
+    <Box
+      sx={{
+        px: { xs: 2, sm: 3 },
+        pt: { xs: 1.5, sm: 2 },
+        pb: 1.25,
+        flexShrink: 0,
+      }}
+    >
       <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
         <IconButton
           size="small"
           aria-label={strings.goUp}
           disabled={atRoot}
           onClick={() =>
-            onNavigate(parts.slice(0, -1).join("/") + (parts.length > 1 ? "/" : ""))
+            onNavigate(
+              parts.slice(0, -1).join("/") + (parts.length > 1 ? "/" : "")
+            )
           }
           sx={{
             visibility: atRoot ? "hidden" : "visible",
@@ -96,8 +155,15 @@ function PathBar({
           separator="›"
           sx={{
             flexGrow: 1,
-            "& .MuiTypography-root": { fontWeight: 600, fontSize: "0.9rem" },
-            "& .MuiLink-root": { fontWeight: 500, fontSize: "0.9rem" },
+            minWidth: 0,
+            "& .MuiTypography-root": {
+              fontWeight: 600,
+              fontSize: { xs: "0.8rem", sm: "0.85rem" },
+            },
+            "& .MuiLink-root": {
+              fontWeight: 500,
+              fontSize: { xs: "0.8rem", sm: "0.85rem" },
+            },
           }}
         >
           {parts.length === 0 ? (
@@ -125,120 +191,258 @@ function PathBar({
             )
           )}
         </Breadcrumbs>
-        <Tooltip title={pinned ? strings.removeShortcut : strings.addShortcut}>
-          <IconButton size="small" aria-label={pinned ? strings.removeShortcut : strings.addShortcut} onClick={() => shortcuts.toggle(cwd, cwd.split("/").filter(Boolean).pop() || strings.allFiles)} color={pinned ? "primary" : "default"}>
-            {pinned ? <PushPin fontSize="small" /> : <PushPinOutlined fontSize="small" />}
-          </IconButton>
-        </Tooltip>
-        <IconButton
-          size="small"
-          aria-label={strings.copyPath}
-          onClick={copyPath}
-          sx={{ flexShrink: 0 }}
+        <Box
+          sx={{
+            display: "flex",
+            alignItems: "center",
+            gap: 0.5,
+            flexShrink: 0,
+          }}
         >
-          <ContentCopyIcon fontSize="small" />
-        </IconButton>
-        {!atRoot && (
-          <Tooltip title={strings.siblingFolders}>
+          <Tooltip title={strings.sort}>
             <IconButton
               size="small"
-              aria-label={strings.siblingFolders}
-              onClick={openSiblings}
-              sx={{ flexShrink: 0, mr: -0.5 }}
+              aria-label={strings.sort}
+              onClick={(event) => setSortAnchor(event.currentTarget)}
+              sx={{ display: { xs: "inline-flex", sm: "none" } }}
             >
-              <ExpandMoreIcon fontSize="small" />
+              <SortIcon fontSize="small" />
             </IconButton>
           </Tooltip>
-        )}
-        <Menu
-          anchorEl={siblingsAnchor}
-          open={Boolean(siblingsAnchor)}
-          onClose={() => setSiblingsAnchor(null)}
-        >
-          {siblings === null && (
-            <MenuItem disabled>{strings.loading}</MenuItem>
-          )}
-          {siblings !== null && siblings.length === 0 && (
-            <MenuItem disabled>{strings.noSiblingFolder}</MenuItem>
-          )}
-          {siblings !== null &&
-            siblings.map((item) => (
-              <MenuItem
-                key={item.key}
-                selected={item.key === cwd.replace(/\/$/, "")}
-                onClick={() => {
-                  setSiblingsAnchor(null);
-                  onNavigate(item.key);
-                }}
-              >
-                <FolderIcon fontSize="small" sx={{ mr: 1, color: "primary.main" }} />
-                {item.name}
-              </MenuItem>
-            ))}
-        </Menu>
+          <Button
+            size="small"
+            color="inherit"
+            startIcon={<SortIcon fontSize="small" />}
+            endIcon={<ArrowDropDownIcon fontSize="small" />}
+            onClick={(event) => setSortAnchor(event.currentTarget)}
+            sx={{
+              display: { xs: "none", sm: "inline-flex" },
+              color: "text.secondary",
+              whiteSpace: "nowrap",
+            }}
+          >
+            {sortLabel}
+          </Button>
+          <ToggleButtonGroup
+            exclusive
+            size="small"
+            value={view}
+            onChange={(_, value: ViewMode | null) => {
+              if (value) onViewChange(value);
+            }}
+            aria-label={strings.switchView}
+            sx={{
+              border: "1px solid",
+              borderColor: "divider",
+              borderRadius: 1.5,
+              backgroundColor: "background.paper",
+              "& .MuiToggleButton-root": {
+                border: 0,
+                px: 1,
+                py: 0.25,
+                minHeight: 28,
+                color: "text.secondary",
+                "&.Mui-selected": {
+                  color: "primary.main",
+                  backgroundColor: "action.selected",
+                },
+              },
+            }}
+          >
+            <ToggleButton value="grid" aria-label={strings.gridView}>
+              <GridViewIcon fontSize="small" />
+            </ToggleButton>
+            <ToggleButton value="list" aria-label={strings.listView}>
+              <ViewListIcon fontSize="small" />
+            </ToggleButton>
+          </ToggleButtonGroup>
+        </Box>
       </Box>
+      {sortMenu}
+
       <Box
         sx={{
           display: "flex",
-          alignItems: "center",
-          gap: 1,
-          flexWrap: "wrap",
-          paddingLeft: "40px",
-          minHeight: 32,
+          alignItems: "flex-end",
+          justifyContent: "space-between",
+          gap: 2,
+          mt: 1,
         }}
       >
-        <Typography
-          variant="caption"
-          color="text.secondary"
+        <Box sx={{ minWidth: 0 }}>
+          <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
+            <Typography
+              component="h1"
+              sx={{
+                fontSize: { xs: "1.4rem", sm: "1.65rem" },
+                fontWeight: 700,
+                letterSpacing: "-0.02em",
+                lineHeight: 1.15,
+                color: "text.primary",
+                whiteSpace: "nowrap",
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+              }}
+            >
+              {title}
+            </Typography>
+            <Tooltip
+              title={pinned ? strings.removeShortcut : strings.addShortcut}
+            >
+              <IconButton
+                size="small"
+                aria-label={
+                  pinned ? strings.removeShortcut : strings.addShortcut
+                }
+                onClick={() => shortcuts.toggle(cwd, title)}
+                color={pinned ? "primary" : "default"}
+              >
+                {pinned ? (
+                  <PushPin fontSize="small" />
+                ) : (
+                  <PushPinOutlined fontSize="small" />
+                )}
+              </IconButton>
+            </Tooltip>
+          </Box>
+          <Typography
+            color="text.secondary"
+            sx={{ fontSize: 13, mt: 0.25, minHeight: 18 }}
+          >
+            {stats}
+          </Typography>
+        </Box>
+
+        <Box
           sx={{
-            px: 1,
-            py: 0.25,
-            borderRadius: "999px",
-            backgroundColor: "background.default",
-            fontVariantNumeric: "tabular-nums",
+            display: { xs: "none", sm: "flex" },
+            alignItems: "center",
+            gap: 1,
+            flexShrink: 0,
           }}
         >
-          {stats}
-        </Typography>
-        <Box sx={{ flexGrow: 1 }} />
-        <ToggleButtonGroup
-          exclusive
-          size="small"
-          value={searchScope}
-          onChange={(_, value: SearchScope | null) => {
-            if (value) onSearchScopeChange(value);
-          }}
-          aria-label={strings.searchScope}
-          sx={{
-            backgroundColor: "background.default",
-            "& .MuiToggleButton-root": {
-              border: "none",
-              px: 1.25,
-              py: 0.25,
-              fontSize: "0.75rem",
-              "&.Mui-selected": {
-                backgroundColor: "background.paper",
-                color: "primary.main",
-                boxShadow: (theme) =>
-                  warmShadow(theme.palette.mode === "dark", "0 1px 2px", 0.08),
-              },
-            },
-          }}
-        >
-          <ToggleButton value="folder">{strings.searchHere}</ToggleButton>
-          <ToggleButton value="global">{strings.searchAll}</ToggleButton>
-        </ToggleButtonGroup>
+          {canPaste && clipboardCount > 0 && (
+            <Button
+              size="small"
+              variant="outlined"
+              startIcon={<ContentPasteIcon />}
+              onClick={onPaste}
+            >
+              {strings.paste}
+              {translate("itemsSuffix", { count: clipboardCount })}
+            </Button>
+          )}
+          <Button
+            size="small"
+            variant="outlined"
+            startIcon={<CreateNewFolderIcon />}
+            onClick={onCreateFolder}
+          >
+            {strings.createFolder}
+          </Button>
+          <ButtonGroup variant="contained" size="small">
+            <Button
+              startIcon={<CloudUploadIcon />}
+              onClick={onUploadFile}
+              aria-label={strings.uploadFile}
+            >
+              {strings.upload}
+            </Button>
+            <Button
+              aria-label={strings.moreUploadWays}
+              onClick={(event) => setUploadAnchor(event.currentTarget)}
+              sx={{ minWidth: 32, paddingX: 0.5 }}
+            >
+              <ArrowDropDownIcon />
+            </Button>
+          </ButtonGroup>
+          <Menu
+            anchorEl={uploadAnchor}
+            open={Boolean(uploadAnchor)}
+            onClose={() => setUploadAnchor(null)}
+          >
+            <MenuItem
+              onClick={() => {
+                setUploadAnchor(null);
+                onUploadFile();
+              }}
+            >
+              {strings.uploadFile}
+            </MenuItem>
+            <MenuItem
+              onClick={() => {
+                setUploadAnchor(null);
+                onUploadFolder();
+              }}
+            >
+              {strings.uploadFolder}
+            </MenuItem>
+          </Menu>
+        </Box>
+
+        {canPaste && clipboardCount > 0 && (
+          <IconButton
+            size="small"
+            aria-label={`${strings.paste} ${translate("itemsSuffix", {
+              count: clipboardCount,
+            })}`}
+            onClick={onPaste}
+            sx={{
+              display: { xs: "inline-flex", sm: "none" },
+              border: "1px solid",
+              borderColor: "divider",
+              backgroundColor: "background.paper",
+            }}
+          >
+            <ContentPasteIcon fontSize="small" />
+          </IconButton>
+        )}
       </Box>
-      {searchQuery ? (
-        <Typography
-          variant="body2"
-          color="text.secondary"
-          sx={{ paddingLeft: "40px", paddingTop: 0.5 }}
+
+      {searchQuery && (
+        <Box
+          sx={{
+            display: "flex",
+            alignItems: "center",
+            gap: 1,
+            flexWrap: "wrap",
+            mt: 1.5,
+          }}
         >
-          {searchScope === "global" ? strings.searchAll : strings.searchHere}：
-          {searchQuery}
-        </Typography>
-      ) : null}
+          <ToggleButtonGroup
+            exclusive
+            size="small"
+            value={searchScope}
+            onChange={(_, value: SearchScope | null) => {
+              if (value) onSearchScopeChange(value);
+            }}
+            aria-label={strings.searchScope}
+            sx={{
+              backgroundColor: "background.paper",
+              border: "1px solid",
+              borderColor: "divider",
+              borderRadius: 1.25,
+              "& .MuiToggleButton-root": {
+                border: 0,
+                px: 1.25,
+                py: 0.25,
+                fontSize: "0.75rem",
+                "&.Mui-selected": {
+                  backgroundColor: "action.selected",
+                  color: "primary.main",
+                },
+              },
+            }}
+          >
+            <ToggleButton value="folder">{strings.searchHere}</ToggleButton>
+            <ToggleButton value="global">{strings.searchAll}</ToggleButton>
+          </ToggleButtonGroup>
+          <Typography variant="caption" color="text.secondary">
+            {searchScope === "global" ? strings.searchAll : strings.searchHere}：
+            {searchQuery}
+          </Typography>
+        </Box>
+      )}
     </Box>
   );
 }

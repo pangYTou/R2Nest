@@ -5,10 +5,10 @@ import {
   decodeRawPath,
   isCollectionObject,
   isInternalKey,
-  isSessionOrKeyAuthorized,
   normalizeDirKey,
   textResponse,
-} from "./_apikey";
+  verifyBasicAuth,
+} from "./_api";
 
 interface ArchiveEnv {
   BUCKET: R2Bucket;
@@ -25,18 +25,8 @@ function attachmentDisposition(filename: string) {
   return contentDisposition(filename, "attachment", "archive.zip");
 }
 
-async function authorizeArchive(
-  request: Request,
-  env: ArchiveEnv
-): Promise<Response | null> {
-  if (
-    !(await isSessionOrKeyAuthorized(
-      request,
-      env.BUCKET,
-      env.WEBDAV_USERNAME,
-      env.WEBDAV_PASSWORD
-    ))
-  ) {
+function authorizeArchive(request: Request, env: ArchiveEnv): Response | null {
+  if (!verifyBasicAuth(request, env.WEBDAV_USERNAME, env.WEBDAV_PASSWORD)) {
     return textResponse("Unauthorized", 401);
   }
   return null;
@@ -62,7 +52,7 @@ async function zipResponse(
 
 /**
  * Authenticated folder/file zip for Open API + web UI.
- * - POST { keys: string[], base?: string }: multi-select (session Basic or API key).
+(session Basic)
  *   Optional `base` (the folder the selection lives in) strips that prefix from entry paths
  *   and names the zip `<base name>.zip`; without it entries keep full keys (unchanged behaviour).
  * - GET ?path=: single key (folder preferred); directories strip the folder prefix
@@ -88,7 +78,7 @@ export const onRequestPost: PagesFunction<ArchiveEnv> = async (context) => {
     return new Response("Bad Request", { status: 400 });
   }
 
-  // 与其他端点一致：禁止把内部目录（shares/apikeys/trash 元数据）打进压缩包。
+// 与其他端点一致：禁止把内部目录（shares/trash 等内部元数据）打进压缩包。
   // buildZipStream 内部用 decodeRawPath 归一化，这里用同一函数归一化后再判断。
   for (const rawKey of selectedKeys) {
     if (typeof rawKey !== "string") {

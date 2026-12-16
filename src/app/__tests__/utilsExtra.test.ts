@@ -5,7 +5,7 @@ import {
   humanReadableSpeed,
   errorMessage,
 } from "../utils";
-import { setLang } from "../strings";
+
 
 describe("utils / humanReadableSpeed", () => {
   test("有效速度带 /s，无效返回空串", () => {
@@ -51,9 +51,7 @@ describe("utils / fileTypeCategory", () => {
 
 describe("utils / errorMessage", () => {
   test("Error 取 message；status 对象取状态码；其他兜底", () => {
-    expect(errorMessage(new Error("boom"))).toBe("boom");
-    setLang("zh");
-    expect(errorMessage({ status: 507 })).toBe("操作失败（HTTP 507），请重试");
+    expect(errorMessage(new Error("boom"))).toBe("boom");    expect(errorMessage({ status: 507 })).toBe("操作失败（HTTP 507），请重试");
     expect(errorMessage("weird")).toBe("操作失败，请重试");
     expect(errorMessage(new Error(""))).toBe("操作失败，请重试");
   });

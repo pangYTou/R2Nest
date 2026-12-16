@@ -51,6 +51,7 @@ export function lazyThumbnailId(file: Pick<FileItem, "key" | "size" | "uploaded"
   return `${file.key}\u0000${file.size}\u0000${file.uploaded}`;
 }
 
+// 历史缓存键前缀：仅用于 Cache Storage 键，保留旧值以复用已有缓存。
 function cacheRequestUrl(id: string): string {
   return `${location.origin}/__davflare_thumbnail__/${encodeURIComponent(id)}`;
 }

@@ -11,7 +11,7 @@ import {
   selectDirectoryFiles,
 } from "../transfer";
 import { authFetch } from "../auth";
-import { setLang } from "../strings";
+
 import { asAuthFetchMock } from "../testUtils";
 
 vi.mock("p-limit", () => ({
@@ -37,9 +37,7 @@ function blobResponse(ok = true) {
 }
 
 beforeEach(() => {
-  mockAuthFetch.mockReset();
-  setLang("zh");
-  if (!(URL as any).createObjectURL) {
+  mockAuthFetch.mockReset();  if (!(URL as any).createObjectURL) {
     (URL as any).createObjectURL = vi.fn(() => "blob:x");
   }
   if (!(URL as any).revokeObjectURL) {

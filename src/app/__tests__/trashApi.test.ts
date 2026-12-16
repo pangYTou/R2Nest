@@ -159,15 +159,15 @@ describe("trash soft delete", () => {
 
   test("skips nonexistent keys and internal prefixes", async () => {
     const bucket = new InMemoryBucket();
-    bucket.seed([{ key: "_$flaredrive$/apikeys/k.json", body: "{}" }]);
+    bucket.seed([{ key: "_$flaredrive$/config.json", body: "{}" }]);
     bucket.seed([{ key: "wrap/_$flaredrive$/nested", body: "N" }]);
     const results = await softDeleteViaApi(bucket, [
       "ghost.txt",
-      "_$flaredrive$/apikeys/k.json",
+      "_$flaredrive$/config.json",
       "wrap/_$flaredrive$/nested",
     ]);
     expect(results).toEqual([]);
-    expect(bucket.has("_$flaredrive$/apikeys/k.json")).toBe(true);
+    expect(bucket.has("_$flaredrive$/config.json")).toBe(true);
     expect(bucket.rawText("wrap/_$flaredrive$/nested")).toBe("N");
   });
 

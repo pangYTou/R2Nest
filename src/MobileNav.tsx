@@ -1,13 +1,9 @@
 import React, { useState } from "react";
-import { Box, Menu, MenuItem, Paper, Typography } from "@mui/material";
-import { CircularProgress } from "@mui/material";
+import { Box, CircularProgress, Menu, MenuItem, Paper, Typography } from "@mui/material";
 import {
-  Add as AddIcon,
   CloudUpload as CloudUploadIcon,
   CreateNewFolder as CreateNewFolderIcon,
   Folder as FolderIcon,
-  NoteAdd as NoteAddIcon,
-  ContentPasteGo as PasteShareIcon,
 } from "@mui/icons-material";
 
 import { useTransferQueue } from "./app/transferQueue";
@@ -43,20 +39,22 @@ function NavButton({
         alignItems: "center",
         justifyContent: "center",
         gap: 0.25,
-        py: 1,
+        py: 0.75,
         minHeight: 56,
         cursor: "pointer",
-        color: active ? "primary.main" : "text.primary",
-        "&:active": { backgroundColor: "action.hover" },
-        // 点按时图标弹性放大
+        color: active ? "primary.main" : "text.secondary",
         "&:active .nav-icon": {
-          transform: "scale(1.18)",
+          transform: "scale(1.08)",
         },
         "& .nav-icon": {
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
+          width: 40,
+          height: 28,
+          borderRadius: 999,
           transition: `transform ${MOTION.base}ms ${MOTION.spring}`,
+          ...(active ? { backgroundColor: "action.selected" } : {}),
         },
         "@media (prefers-reduced-motion: reduce)": {
           "&:active .nav-icon": { transform: "none" },
@@ -65,7 +63,7 @@ function NavButton({
       }}
     >
       <Box className="nav-icon">{badge ?? icon}</Box>
-      <Typography variant="caption" sx={{ fontWeight: 700, lineHeight: 1.2 }}>
+      <Typography variant="caption" sx={{ fontWeight: 600, lineHeight: 1.2 }}>
         {label}
       </Typography>
     </Box>
@@ -79,8 +77,6 @@ function MobileNav({
   onUploadFile,
   onUploadFolder,
   onCreateFolder,
-  onOpenTextPad,
-  onOpenPasteShare,
 }: {
   visible: boolean;
   filesActive?: boolean;
@@ -88,11 +84,8 @@ function MobileNav({
   onUploadFile: () => void;
   onUploadFolder: () => void;
   onCreateFolder: () => void;
-  onOpenTextPad: () => void;
-  onOpenPasteShare: () => void;
 }) {
   const [uploadAnchor, setUploadAnchor] = useState<null | HTMLElement>(null);
-  const [createAnchor, setCreateAnchor] = useState<null | HTMLElement>(null);
   const transferQueue = useTransferQueue();
 
   if (!visible) return null;
@@ -126,7 +119,7 @@ function MobileNav({
   return (
     <>
       <Paper
-        elevation={8}
+        elevation={0}
         sx={{
           display: { xs: "block", sm: "none" },
           position: "fixed",
@@ -134,10 +127,9 @@ function MobileNav({
           right: 0,
           bottom: 0,
           zIndex: Z_INDEX.mobileNav,
-          borderTopLeftRadius: 12,
-          borderTopRightRadius: 12,
-          borderBottomLeftRadius: 0,
-          borderBottomRightRadius: 0,
+          borderTop: "1px solid",
+          borderColor: "divider",
+          backgroundColor: "background.paper",
           paddingBottom: "env(safe-area-inset-bottom)",
         }}
       >
@@ -155,9 +147,9 @@ function MobileNav({
             onClick={(event) => setUploadAnchor(event.currentTarget)}
           />
           <NavButton
-            icon={<AddIcon />}
-            label={strings.create}
-            onClick={(event) => setCreateAnchor(event.currentTarget)}
+            icon={<CreateNewFolderIcon />}
+            label={strings.createFolder}
+            onClick={onCreateFolder}
           />
         </Box>
       </Paper>
@@ -183,42 +175,6 @@ function MobileNav({
           }}
         >
           {strings.uploadFolder}
-        </MenuItem>
-      </Menu>
-      <Menu
-        anchorEl={createAnchor}
-        open={Boolean(createAnchor)}
-        onClose={() => setCreateAnchor(null)}
-        anchorOrigin={{ vertical: "top", horizontal: "center" }}
-        transformOrigin={{ vertical: "bottom", horizontal: "center" }}
-      >
-        <MenuItem
-          onClick={() => {
-            setCreateAnchor(null);
-            onCreateFolder();
-          }}
-        >
-          <CreateNewFolderIcon fontSize="small" sx={{ mr: 1 }} />
-          {strings.createFolder}
-        </MenuItem>
-        <MenuItem
-          onClick={() => {
-            setCreateAnchor(null);
-            onOpenTextPad();
-          }}
-        >
-          <NoteAddIcon fontSize="small" sx={{ mr: 1 }} />
-          {strings.openTextPad}
-        </MenuItem>
-        <MenuItem
-          onClick={() => {
-            setCreateAnchor(null);
-            onOpenPasteShare();
-          }}
-          data-testid="paste-share-open-mobile"
-        >
-          <PasteShareIcon fontSize="small" sx={{ mr: 1 }} />
-          {strings.pasteShareTitle}
         </MenuItem>
       </Menu>
     </>

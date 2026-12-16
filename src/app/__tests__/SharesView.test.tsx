@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 import SharesView from "../../SharesView";
 import { listShares, revokeShare } from "../share";
-import { setLang, strings, translate } from "../strings";
+import { strings, translate } from "../strings";
 import { ShareInfo } from "../types";
 import { formatDateTime } from "../utils";
 
@@ -24,9 +24,7 @@ const share: ShareInfo = {
   url: "https://x.example/s/tok1",
 };
 
-beforeEach(() => {
-  setLang("zh");
-  mockListShares.mockReset();
+beforeEach(() => {  mockListShares.mockReset();
   mockRevokeShare.mockReset();
   Object.defineProperty(navigator, "clipboard", {
     value: { writeText: vi.fn().mockResolvedValue(undefined) },

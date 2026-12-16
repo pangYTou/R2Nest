@@ -1,7 +1,7 @@
 import { vi } from "vitest";
 import { createShare, formatShareClipboard, formatShareCountdown, listShares, revokeShare, shareExpiryView } from "../share";
 import { authFetch } from "../auth";
-import { setLang } from "../strings";
+
 import { asAuthFetchMock } from "../testUtils";
 
 vi.mock("../auth", () => ({
@@ -51,26 +51,17 @@ describe("share / listShares & revokeShare", () => {
   });
 
   test("失败抛出默认文案", async () => {
-    mockAuthFetch.mockError(500);
-    setLang("zh");
-    await expect(listShares()).rejects.toThrow("获取分享失败");
+    mockAuthFetch.mockError(500);    await expect(listShares()).rejects.toThrow("获取分享失败");
     await expect(revokeShare("t")).rejects.toThrow("撤销分享失败");
   });
 });
 
-describe("share / formatShareClipboard", () => {
-  afterEach(() => setLang("zh"));
-
-  test("仅 URL", () => {
-    setLang("zh");
-    const text = formatShareClipboard({ token: "t", key: "a", name: "a", expiresAt: null, createdAt: "", url: "https://x/t" });
+describe("share / formatShareClipboard", () => {  test("仅 URL", () => {    const text = formatShareClipboard({ token: "t", key: "a", name: "a", expiresAt: null, createdAt: "", url: "https://x/t" });
     expect(text).toContain("https://x/t");
     expect(text).not.toContain("提取码");
   });
 
-  test("含过期时间与提取码", () => {
-    setLang("zh");
-    const text = formatShareClipboard({ token: "t", key: "a", name: "a", expiresAt: "2026-01-02T00:00:00.000Z", createdAt: "", url: "https://x/t", extractCode: "1234" });
+  test("含过期时间与提取码", () => {    const text = formatShareClipboard({ token: "t", key: "a", name: "a", expiresAt: "2026-01-02T00:00:00.000Z", createdAt: "", url: "https://x/t", extractCode: "1234" });
     expect(text).toContain("https://x/t");
     expect(text).toContain("1234");
   });
@@ -79,12 +70,7 @@ describe("share / formatShareClipboard", () => {
 // 四象限：>=48h → 天 / 2-48h → 小时 / <2h → 分钟 / 永久（expiresAt 缺失 → null）
 describe("share / 过期倒计时", () => {
   const HOUR = 60 * 60 * 1000;
-  const NOW = Date.parse("2026-01-01T00:00:00.000Z");
-
-  beforeEach(() => setLang("zh"));
-  afterEach(() => setLang("zh"));
-
-  test("剩余 >=48h 按「N 天」展示", () => {
+  const NOW = Date.parse("2026-01-01T00:00:00.000Z");  test("剩余 >=48h 按「N 天」展示", () => {
     expect(formatShareCountdown(72 * HOUR)).toBe("3 天");
     expect(shareExpiryView(new Date(NOW + 100 * HOUR).toISOString(), NOW)).toEqual({
       label: "4 天后过期",
@@ -125,10 +111,4 @@ describe("share / 过期倒计时", () => {
     });
   });
 
-  test("英文插值", () => {
-    setLang("en");
-    expect(formatShareCountdown(72 * HOUR)).toBe("3 days");
-    expect(formatShareCountdown(5 * HOUR)).toBe("5 hours");
-    expect(formatShareCountdown(90 * 60 * 1000)).toBe("90 minutes");
-  });
 });

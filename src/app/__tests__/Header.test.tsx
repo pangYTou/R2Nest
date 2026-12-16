@@ -4,7 +4,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 
 import Header from "../../Header";
 import { useTransferQueue } from "../transferQueue";
-import { getLang, setLang, strings } from "../strings";
+import { strings } from "../strings";
 
 vi.mock("../transferQueue", () => ({
   useTransferQueue: vi.fn(),
@@ -19,7 +19,6 @@ function renderHeader(props: Partial<React.ComponentProps<typeof Header>> = {}) 
     username: null as string | null,
     onLogout: vi.fn(),
     onOpenTransfers: vi.fn(),
-    onOpenApi: vi.fn(),
     onOpenSettings: vi.fn(),
     themeMode: "system" as const,
     onThemeModeChange: vi.fn(),
@@ -27,9 +26,7 @@ function renderHeader(props: Partial<React.ComponentProps<typeof Header>> = {}) 
   return render(<Header {...defaults} {...props} />);
 }
 
-beforeEach(() => {
-  setLang("zh");
-  mockUseTransferQueue.mockReset();
+beforeEach(() => {  mockUseTransferQueue.mockReset();
   mockUseTransferQueue.mockReturnValue([]);
 });
 
@@ -66,13 +63,6 @@ describe("Header", () => {
     expect(onOpenTransfers).toHaveBeenCalled();
   });
 
-  test("语言菜单切换为英文", () => {
-    renderHeader();
-    fireEvent.click(screen.getByLabelText(strings.language));
-    fireEvent.click(screen.getByText(strings.langEn));
-    expect(getLang()).toBe("en");
-  });
-
   test("主题菜单切换为暗色", () => {
     const onThemeModeChange = vi.fn();
     renderHeader({ onThemeModeChange });
@@ -81,14 +71,9 @@ describe("Header", () => {
     expect(onThemeModeChange).toHaveBeenCalledWith("dark");
   });
 
-  test("账号菜单：打开 API 与退出登录", () => {
-    const onOpenApi = vi.fn();
+  test("账号菜单：退出登录", () => {
     const onLogout = vi.fn();
-    renderHeader({ username: "alice", onOpenApi, onLogout });
-    fireEvent.click(screen.getByLabelText(strings.account));
-    fireEvent.click(screen.getByText(strings.apiKeys));
-    expect(onOpenApi).toHaveBeenCalled();
-
+    renderHeader({ username: "alice", onLogout });
     fireEvent.click(screen.getByLabelText(strings.account));
     fireEvent.click(screen.getByText(strings.logout));
     expect(onLogout).toHaveBeenCalled();
@@ -109,13 +94,9 @@ describe("Header", () => {
 });
 
 
-test("mobile account menu exposes appearance and language controls", () => {
+test("mobile account menu exposes appearance controls", () => {
   renderHeader();
   fireEvent.click(screen.getByLabelText(strings.account));
   fireEvent.click(within(screen.getByRole("menu")).getByText(strings.theme));
-  expect(screen.getByRole("menuitem", {name:strings.themeSystem})).toBeInTheDocument();
-  fireEvent.keyDown(screen.getByRole("menu"), {key:"Escape"});
-  fireEvent.click(screen.getByLabelText(strings.account));
-  fireEvent.click(within(screen.getByRole("menu")).getByText(strings.language));
-  expect(screen.getByRole("menuitem", {name:strings.langEn})).toBeInTheDocument();
+  expect(screen.getByRole("menuitem", { name: strings.themeSystem })).toBeInTheDocument();
 });

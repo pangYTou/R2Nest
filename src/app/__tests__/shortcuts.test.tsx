@@ -9,24 +9,16 @@ import {
   shortcutScope,
   useFolderShortcuts,
 } from "../shortcuts";
-import WorkspaceNavigation from "../../WorkspaceNavigation";
-import QuickAccessMenu from "../../QuickAccessMenu";
 import PathBar from "../../PathBar";
 import FileActionSheet from "../../FileActionSheet";
-import { setLang, strings } from "../strings";
-import { DEFAULT_FEATURE_FLAGS } from "../features";
+import { strings } from "../strings";
 
 let user: string | null = "alice";
 let instance = "https://one.example";
-let flags = { ...DEFAULT_FEATURE_FLAGS };
 vi.mock("../auth", () => ({
   useAuth: () => ({ username: user }),
   getApiBase: () => instance,
   authFetch: vi.fn(),
-}));
-vi.mock("../features", async () => ({
-  ...(await vi.importActual("../features")),
-  useFeatures: () => ({ flags }),
 }));
 function Probe() {
   const { items, toggle, remove } = useFolderShortcuts();
@@ -43,8 +35,6 @@ beforeEach(() => {
   localStorage.clear();
   user = "alice";
   instance = "https://one.example";
-  flags = { ...DEFAULT_FEATURE_FLAGS };
-  setLang("zh");
 });
 
 test("normalizes paths without decoding meaningful characters and isolates instance/user keys", () => {
@@ -184,51 +174,6 @@ test("unavailable storage retains a usable session preference", () => {
   fireEvent.click(screen.getByText("remove"));
   expect(loadShortcuts(scope())).toEqual([]);
 });
-test("workspace navigation follows flags, routes, and quick access removal", () => {
-  const navigate = vi.fn(),
-    open = vi.fn();
-  saveShortcuts(scope(), [{ path: "docs/", name: "Docs" }]);
-  flags.sites = false;
-  flags.imageHost = false;
-  flags.mcp = false;
-  render(
-    <FolderShortcutsProvider>
-      <WorkspaceNavigation
-        route={{ kind: "shares" }}
-        navigate={navigate}
-        onOpenShortcut={open}
-      />
-    </FolderShortcutsProvider>,
-  );
-  expect(screen.queryByText(strings.sitesSection)).not.toBeInTheDocument();
-  expect(screen.queryByText(strings.imagesSection)).not.toBeInTheDocument();
-  fireEvent.click(screen.getByText(strings.files));
-  expect(navigate).toHaveBeenLastCalledWith({ kind: "folder", path: "" });
-  fireEvent.click(screen.getByText(strings.trash));
-  expect(navigate).toHaveBeenLastCalledWith({ kind: "trash" });
-  fireEvent.click(screen.getByText(strings.settings));
-  expect(navigate).toHaveBeenLastCalledWith({ kind: "settings" });
-  fireEvent.click(screen.getByText("Docs"));
-  expect(open).toHaveBeenCalledWith({ path: "docs/", name: "Docs" });
-  fireEvent.click(screen.getByLabelText(`${strings.removeShortcut}: Docs`));
-  expect(screen.getByText(strings.shortcutsHint)).toBeInTheDocument();
-});
-test("embedded quick access menu opens, selects and removes entries", () => {
-  saveShortcuts(scope(), [{ path: "docs/", name: "Docs" }]);
-  const open = vi.fn();
-  render(
-    <FolderShortcutsProvider>
-      <QuickAccessMenu onOpen={open} />
-    </FolderShortcutsProvider>,
-  );
-  fireEvent.click(screen.getByText(strings.shortcuts));
-  fireEvent.click(screen.getByText("Docs"));
-  expect(open).toHaveBeenCalledOnce();
-  fireEvent.click(screen.getByText(strings.shortcuts));
-  fireEvent.click(screen.getByLabelText(`${strings.removeShortcut}: Docs`));
-  expect(screen.getByText(strings.shortcutsHint)).toBeInTheDocument();
-  fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
-});
 test("breadcrumb and folder menu expose a working pin/unpin action", () => {
   const action = vi.fn();
   render(
@@ -240,7 +185,13 @@ test("breadcrumb and folder menu expose a working pin/unpin action", () => {
         searchScope="folder"
         onSearchScopeChange={vi.fn()}
         searchQuery=""
-        onNotify={vi.fn()}
+        view="grid"
+        onViewChange={vi.fn()}
+        sort={{ field: "name", order: "asc" }}
+        onSortChange={vi.fn()}
+        onUploadFile={vi.fn()}
+        onUploadFolder={vi.fn()}
+        onCreateFolder={vi.fn()}
       />
       <FileActionSheet
         file={{

@@ -7,7 +7,7 @@
 #   PORT=8788
 #   WEBDAV_USER=admin
 #   WEBDAV_PASS=...
-#   TESTS="basic copymove props"   # 默认只跑 100% 通过的套件；locks/http 有已知失败见 docs/webdav-clients.md
+#   TESTS="basic copymove props"   # 默认只跑当前全绿的套件；locks/http 见 docs/webdav-clients.zh-CN.md
 set -eu
 
 cd "$(dirname "$0")/.."
@@ -16,18 +16,12 @@ PORT="${PORT:-8788}"
 BASE="http://127.0.0.1:$PORT"
 WEBDAV_USER="${WEBDAV_USER:-admin}"
 WEBDAV_PASS="${WEBDAV_PASS:-fd-litmus-pass}"
-# CI 徽章对应这三套：basic / copymove / props（全绿）。locks≈95%、http expect100 失败，不挡 CI。
+# 默认这三套全绿；locks/http 有已知失败，可通过 TESTS 指定完整套件。
 TESTS="${TESTS:-basic copymove props}"
 
 if ! command -v litmus >/dev/null 2>&1; then
-  if [ "${GITHUB_ACTIONS:-}" = "true" ] || [ "${CI:-}" = "true" ]; then
-    echo "== apt install litmus =="
-    sudo apt-get update -qq
-    sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq litmus
-  else
-    echo "需要 litmus（Debian/Ubuntu: sudo apt-get install -y litmus）"
-    exit 1
-  fi
+  echo "需要 litmus（Debian/Ubuntu: sudo apt-get install -y litmus）"
+  exit 1
 fi
 
 if ! command -v npx >/dev/null 2>&1; then

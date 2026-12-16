@@ -2,6 +2,7 @@
 // 应用启动时（App 挂载）就能挂上，不用等第一次加载缩略图（#184）。
 import { getCredentials, subscribeAuth } from "./auth";
 
+// 历史缓存名：保留旧值，重命名后仍可复用已有缩略图缓存。
 export const THUMBNAIL_CACHE_NAME = "davflare-thumbnails-v1";
 
 /** 各生成器的内存清理（清内存缓存 + 回收 object URL） */

@@ -19,42 +19,28 @@ beforeEach(() => {
 });
 
 describe("parseAppConfig", () => {
-  test("defaults flags to all on when omitted", () => {
+  test("defaults flags to on when omitted", () => {
     expect(parseAppConfig({ username: "a", publicRead: false }).flags).toEqual(
       DEFAULT_FEATURE_FLAGS
     );
   });
 
-  test("reads the five flags and sitesHost", () => {
+  test("reads the webdav flag", () => {
     const parsed = parseAppConfig({
       username: "a",
       publicRead: true,
-      sitesHost: "sites.example.com",
       webdav: false,
-      mcp: true,
-      apiKey: false,
-      sites: true,
-      imageHost: false,
     });
     expect(parsed.publicRead).toBe(true);
-    expect(parsed.sitesHost).toBe("sites.example.com");
-    expect(parsed.flags).toEqual({
-      webdav: false,
-      mcp: true,
-      apiKey: false,
-      sites: true,
-      imageHost: false,
-    });
+    expect(parsed.flags).toEqual({ webdav: false });
   });
 
-  test("non-object payload and empty sitesHost fall back", () => {
+  test("non-object payload falls back", () => {
     expect(parseAppConfig(null)).toEqual({
       username: "",
       publicRead: false,
-      sitesHost: null,
       flags: DEFAULT_FEATURE_FLAGS,
     });
-    expect(parseAppConfig({ sitesHost: "" }).sitesHost).toBeNull();
     expect(parseAppConfig({ publicRead: "yes" }).publicRead).toBe(false);
   });
 });
@@ -88,6 +74,6 @@ describe("config client", () => {
 
   test("patchFeatureFlags throws on failure", async () => {
     mockAuthFetch.mockError(400, "save-fail");
-    await expect(patchFeatureFlags({ mcp: false })).rejects.toThrow("save-fail");
+    await expect(patchFeatureFlags({ webdav: false })).rejects.toThrow("save-fail");
   });
 });

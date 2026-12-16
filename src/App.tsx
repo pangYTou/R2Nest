@@ -17,15 +17,13 @@ import {
   useFolderShortcuts,
 } from "./app/shortcuts";
 import { fetchPath } from "./app/transfer";
-import ApiKeysPanel from "./ApiKeysPanel";
-import CommandPalette from "./CommandPalette";
 import Header from "./Header";
 import LoginDialog from "./LoginDialog";
 import Main from "./Main";
 import TransferManager from "./TransferManager";
 import { AuthProvider, useAuth } from "./app/auth";
 import { installThumbnailCacheCleanup } from "./app/thumbnailCache";
-import { FeaturesProvider, useFeatures } from "./app/features";
+import { FeaturesProvider } from "./app/features";
 import { ClipboardProvider } from "./app/clipboard";
 import {
   NoticeAction,
@@ -33,7 +31,7 @@ import {
   NoticeSeverity,
   NotifyFn,
 } from "./app/notify";
-import { strings, translate, useLang } from "./app/strings";
+import { strings, translate } from "./app/strings";
 import {
   SortPref,
   ThemeModePreference,
@@ -90,28 +88,21 @@ function isTypingTarget(target: EventTarget | null) {
 function AppContent({
   themeMode,
   onThemeModeChange,
-  layout = "standalone",
 }: {
-  layout?: "standalone" | "embedded";
   themeMode: ThemeModePreference;
   onThemeModeChange: (mode: ThemeModePreference) => void;
 }) {
-  useLang(); // 语言切换时触发整树重渲染
   const { username, logout } = useAuth();
-  const { flags } = useFeatures();
   const transferQueue = useTransferQueue();
   const [route, navigate] = useHashRoute();
   const [navOpen, setNavOpen] = useState(false);
   const desktopNavigation = useMediaQuery("(min-width:1024px)");
-  const systemDark = useMediaQuery("(prefers-color-scheme: dark)");
   useEffect(() => {
     if (desktopNavigation) setNavOpen(false);
   }, [desktopNavigation]);
   const { remove: removeShortcut } = useFolderShortcuts();
   const [search, setSearch] = useState("");
   const [showTransfers, setShowTransfers] = useState(false);
-  const [showApiKeys, setShowApiKeys] = useState(false);
-  const [showPalette, setShowPalette] = useState(false);
   const [contentScrolled, setContentScrolled] = useState(false);
   const [snackQueue, setSnackQueue] = useState<SnackbarMessage[]>([]);
   const [snackOpen, setSnackOpen] = useState(false);
@@ -214,19 +205,7 @@ function AppContent({
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.isComposing || event.key === "Process") return;
-      const cmdK =
-        (event.key === "k" || event.key === "K") &&
-        (event.metaKey || event.ctrlKey);
-      if (cmdK) {
-        // 命令面板快捷键即使在输入框聚焦时也要生效，故先于 isTypingTarget 判断
-        event.preventDefault();
-        setShowPalette(true);
-        return;
-      }
-      if (
-        isTypingTarget(event.target) ||
-        isTypingTarget(document.activeElement)
-      ) {
+      if (isTypingTarget(event.target) || isTypingTarget(document.activeElement)) {
         return;
       }
       const slash =
@@ -264,42 +243,35 @@ function AppContent({
         {strings.skipToContent}
       </Button>
       <Header
-        onOpenNavigation={
-          layout === "standalone" ? () => setNavOpen(true) : undefined
-        }
+        onOpenNavigation={() => setNavOpen(true)}
         search={search}
         onSearchChange={setSearch}
         searchInputRef={searchInputRef}
         username={username}
         onLogout={logout}
         onOpenTransfers={() => setShowTransfers(true)}
-        onOpenApi={() => flags.apiKey && setShowApiKeys(true)}
         onOpenSettings={() => navigate({ kind: "settings" })}
         themeMode={themeMode}
         onThemeModeChange={onThemeModeChange}
         elevated={contentScrolled}
       />
       <Box sx={{ display: "flex", flex: 1, minHeight: 0, overflow: "hidden" }}>
-        {layout === "standalone" && (
-          <>
-            <Box
-              sx={{
-                display: "none",
-                "@media (min-width:1024px)": { display: "flex" },
-                flexShrink: 0,
-              }}
-            >
-              {navigation}
-            </Box>
-            <Drawer
-              open={navOpen && !desktopNavigation}
-              onClose={() => setNavOpen(false)}
-              sx={{ "@media (min-width:1024px)": { display: "none" } }}
-            >
-              {navigation}
-            </Drawer>
-          </>
-        )}
+        <Box
+          sx={{
+            display: "none",
+            "@media (min-width:1024px)": { display: "flex" },
+            flexShrink: 0,
+          }}
+        >
+          {navigation}
+        </Box>
+        <Drawer
+          open={navOpen && !desktopNavigation}
+          onClose={() => setNavOpen(false)}
+          sx={{ "@media (min-width:1024px)": { display: "none" } }}
+        >
+          {navigation}
+        </Drawer>
         <Box
           component="main"
           sx={{
@@ -312,7 +284,6 @@ function AppContent({
           }}
         >
           <Main
-            compactNavigation={layout === "embedded"}
             themeMode={themeMode}
             onThemeModeChange={onThemeModeChange}
             search={search}
@@ -324,7 +295,6 @@ function AppContent({
             onSortChange={setSort}
             route={route}
             navigate={navigate}
-            onOpenApi={() => flags.apiKey && setShowApiKeys(true)}
             onContentScroll={setContentScrolled}
           />
         </Box>
@@ -373,33 +343,11 @@ function AppContent({
         open={showTransfers}
         onClose={() => setShowTransfers(false)}
       />
-      <CommandPalette
-        open={showPalette}
-        onClose={() => setShowPalette(false)}
-        onNavigate={navigate}
-        onNotify={onNotify}
-        onOpenTransfers={() => setShowTransfers(true)}
-        onThemeToggle={() =>
-          onThemeModeChange(
-            themeMode === "dark" || (themeMode === "system" && systemDark)
-              ? "light"
-              : "dark",
-          )
-        }
-      />
-      {flags.apiKey && (
-        <ApiKeysPanel
-          open={showApiKeys}
-          onClose={() => setShowApiKeys(false)}
-          onNotify={onNotify}
-        />
-      )}
     </Stack>
   );
 }
 
 export interface AppProps {
-  layout?: "standalone" | "embedded";
   themeMode?: ThemeModePreference;
   onThemeModeChange?: (mode: ThemeModePreference) => void;
 }
@@ -419,7 +367,6 @@ function ThemedApp(props: AppProps) {
     <ThemeProvider theme={theme}>
       <CssBaseline />
       <AppContent
-        layout={props.layout}
         themeMode={themeMode}
         onThemeModeChange={setThemeMode}
       />

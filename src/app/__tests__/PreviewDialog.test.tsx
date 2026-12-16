@@ -4,7 +4,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import PreviewDialog from "../../PreviewDialog";
 import { authFetch } from "../auth";
 import { downloadFile } from "../transfer";
-import { setLang, strings } from "../strings";
+import { strings } from "../strings";
 import { FileItem } from "../types";
 
 vi.mock("../auth", () => ({
@@ -27,9 +27,7 @@ const textFile: FileItem = {
   contentType: "text/plain",
 };
 
-beforeEach(() => {
-  setLang("zh");
-  mockAuthFetch.mockReset();
+beforeEach(() => {  mockAuthFetch.mockReset();
   mockDownload.mockReset();
   (URL as any).createObjectURL = vi.fn(() => "blob:preview");
   (URL as any).revokeObjectURL = vi.fn();

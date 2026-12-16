@@ -1,6 +1,6 @@
 import { storageContext } from "../_storage";
 // WebDAV 方法实现与请求分发；工具层在 davUtil/davXml/davLock，类型在 davTypes。
-import { utf8ToBase64 } from "../api/_apikey";
+import { utf8ToBase64 } from "../api/_api";
 import { applyStoredContentHardening, withUtf8Charset } from "../_contentType";
 import { acceptListingLang, renderListingPage, type ListingEntry } from "./listingPage";
 import {
@@ -1279,7 +1279,7 @@ function handleOptions(): Response {
 }
 
 function isAuthorized(authorizationHeader: string, username: string, password: string): boolean {
-  // fail closed：凭据未配置或为空时一律拒绝（与 api/_apikey.ts 的 verifyBasicAuth 对齐），
+  // fail closed：凭据未配置或为空时一律拒绝（与 api/_api.ts 的 verifyBasicAuth 对齐），
   // 避免 btoa("undefined:undefined") / btoa(":") 这类固定值成为可被猜中的有效 Basic 头。
   if (!username || !password) return false;
   const encoder = new TextEncoder();

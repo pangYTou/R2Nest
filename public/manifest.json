@@ -1,6 +1,6 @@
 {
-  "short_name": "Davflare",
-  "name": "Davflare",
+  "short_name": "R2Nest",
+  "name": "R2Nest",
   "icons": [
     {
       "src": "favicon.png",
@@ -15,6 +15,6 @@
   ],
   "start_url": ".",
   "display": "standalone",
-  "theme_color": "#f38020",
-  "background_color": "#f4f1ec"
+  "theme_color": "#2563EB",
+  "background_color": "#F4F6F9"
 }

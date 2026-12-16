@@ -2,9 +2,9 @@ import { storageContext } from "../_storage";
 import {
   isCollectionObject,
   isInternalKey,
-  isSessionOrKeyAuthorized,
   textResponse,
-} from "./_apikey";
+  verifyBasicAuth,
+} from "./_api";
 
 interface SharesEnv {
   BUCKET: R2Bucket;
@@ -67,12 +67,7 @@ async function readShares(
 export const onRequestGet: PagesFunction<SharesEnv> = async (context) => {
   context = storageContext(context);
   const { request, env } = context;
-  if (!(await isSessionOrKeyAuthorized(
-      request,
-      env.BUCKET,
-      env.WEBDAV_USERNAME,
-      env.WEBDAV_PASSWORD
-    ))) {
+  if (!verifyBasicAuth(request, env.WEBDAV_USERNAME, env.WEBDAV_PASSWORD)) {
     return textResponse("Unauthorized", 401);
   }
   return new Response(JSON.stringify(await readShares(env.BUCKET, request)), {
@@ -83,12 +78,7 @@ export const onRequestGet: PagesFunction<SharesEnv> = async (context) => {
 export const onRequestPost: PagesFunction<SharesEnv> = async (context) => {
   context = storageContext(context);
   const { request, env } = context;
-  if (!(await isSessionOrKeyAuthorized(
-      request,
-      env.BUCKET,
-      env.WEBDAV_USERNAME,
-      env.WEBDAV_PASSWORD
-    ))) {
+  if (!verifyBasicAuth(request, env.WEBDAV_USERNAME, env.WEBDAV_PASSWORD)) {
     return textResponse("Unauthorized", 401);
   }
 
@@ -165,12 +155,7 @@ export const onRequestPost: PagesFunction<SharesEnv> = async (context) => {
 export const onRequestDelete: PagesFunction<SharesEnv> = async (context) => {
   context = storageContext(context);
   const { request, env } = context;
-  if (!(await isSessionOrKeyAuthorized(
-      request,
-      env.BUCKET,
-      env.WEBDAV_USERNAME,
-      env.WEBDAV_PASSWORD
-    ))) {
+  if (!verifyBasicAuth(request, env.WEBDAV_USERNAME, env.WEBDAV_PASSWORD)) {
     return textResponse("Unauthorized", 401);
   }
 

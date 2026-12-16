@@ -6,7 +6,7 @@ import {
   restoreTrash,
 } from "../trash";
 import { authFetch } from "../auth";
-import { setLang } from "../strings";
+
 import { asAuthFetchMock } from "../testUtils";
 
 vi.mock("../auth", () => ({
@@ -27,9 +27,7 @@ describe("trash / listTrash", () => {
   });
 
   test("失败抛出默认文案", async () => {
-    mockAuthFetch.mockError(500);
-    setLang("zh");
-    await expect(listTrash()).rejects.toThrow("获取回收站失败");
+    mockAuthFetch.mockError(500);    await expect(listTrash()).rejects.toThrow("获取回收站失败");
   });
 });
 
@@ -80,14 +78,10 @@ describe("trash / 错误路径", () => {
   });
 
   test("restoreTrash 失败抛出默认文案", async () => {
-    mockAuthFetch.mockError(500);
-    setLang("zh");
-    await expect(restoreTrash(["t"])).rejects.toThrow("恢复失败");
+    mockAuthFetch.mockError(500);    await expect(restoreTrash(["t"])).rejects.toThrow("恢复失败");
   });
 
   test("permanentDeleteTrash 失败抛出默认文案", async () => {
-    mockAuthFetch.mockError(500);
-    setLang("zh");
-    await expect(permanentDeleteTrash(["t"])).rejects.toThrow("彻底删除失败");
+    mockAuthFetch.mockError(500);    await expect(permanentDeleteTrash(["t"])).rejects.toThrow("彻底删除失败");
   });
 });

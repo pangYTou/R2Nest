@@ -11,6 +11,7 @@ export interface FolderShortcut {
   path: string;
   name: string;
 }
+// 历史事件/存储键：保留旧值，避免改名后已有快捷入口丢失。
 const EVENT = "davflare-shortcuts";
 const volatile = new Map<string, FolderShortcut[]>();
 export function normalizeFolderPath(path: string): string {

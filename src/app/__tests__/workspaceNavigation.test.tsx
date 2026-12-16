@@ -10,7 +10,7 @@ import App from "../../App";
 import { clearCredentials, setApiBase, setCredentials } from "../auth";
 import { saveShortcuts, loadShortcuts, shortcutScope } from "../shortcuts";
 import { fetchPath } from "../transfer";
-import { setLang, strings } from "../strings";
+import { strings } from "../strings";
 vi.mock("../transfer", () => ({ fetchPath: vi.fn() }));
 vi.mock("../features", async () => ({
   ...(await vi.importActual("../features")),
@@ -21,27 +21,17 @@ vi.mock("../transferQueue", () => ({
   useTransferQueue: () => [],
 }));
 vi.mock("../../Main", () => ({
-  default: ({
-    route,
-    compactNavigation,
-  }: {
-    route: { kind: string; path?: string };
-    compactNavigation: boolean;
-  }) => (
+  default: ({ route }: { route: { kind: string; path?: string } }) => (
     <div data-testid="route">
-      {route.kind}:{route.path}:{String(compactNavigation)}
+      {route.kind}:{route.path}
     </div>
   ),
 }));
-vi.mock("../../CommandPalette", () => ({ default: () => null }));
 vi.mock("../../TransferManager", () => ({ default: () => null }));
-vi.mock("../../ApiKeysPanel", () => ({ default: () => null }));
 vi.mock("../../LoginDialog", () => ({ default: () => null }));
 const scope = () => shortcutScope(window.location.origin, "alice");
 beforeEach(() => {
-  localStorage.clear();
-  setLang("zh");
-  setApiBase("");
+  localStorage.clear();  setApiBase("");
   setCredentials({ username: "alice", password: "demo" });
   window.location.hash = "";
   vi.mocked(fetchPath).mockResolvedValue([]);
@@ -103,10 +93,4 @@ test("failed shortcut keeps the current route and offers removal", async () => {
   expect(loadShortcuts(scope())).toEqual([]);
   expect(screen.getByTestId("route")).toHaveTextContent("folder:");
 });
-test("embedded app omits the desktop shell and uses the supplied theme callback", () => {
-  render(
-    <App layout="embedded" themeMode="light" onThemeModeChange={vi.fn()} />,
-  );
-  expect(screen.queryByLabelText(strings.navigation)).not.toBeInTheDocument();
-  expect(screen.getByTestId("route")).toHaveTextContent("true");
-});
+

@@ -7,7 +7,7 @@ import {
   useTransferQueueActions,
   useTransferQueueGlobalPaused,
 } from "../transferQueue";
-import { setLang, strings } from "../strings";
+import { strings } from "../strings";
 import { TransferTask } from "../types";
 
 vi.mock("../transferQueue", () => ({
@@ -32,9 +32,7 @@ const failed: TransferTask = {
   error: "boom",
 };
 
-beforeEach(() => {
-  setLang("zh");
-  mockQueue.mockReset();
+beforeEach(() => {  mockQueue.mockReset();
   mockActionsHook.mockReset();
   mockPaused.mockReset();
   mockPaused.mockReturnValue(false);

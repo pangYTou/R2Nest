@@ -1,7 +1,5 @@
-import { authorizeApiKey } from "../../../functions/api/_apikey";
 import { authorizeConfigWrite } from "../../../functions/api/config";
 import {
-  CONFIG_KEY,
   DEFAULT_FEATURE_FLAGS,
   gateDriveProductRoute,
   loadFeatureFlags,
@@ -23,14 +21,8 @@ function requestWith(headers: Record<string, string>) {
 }
 
 describe("feature flag defaults", () => {
-  test("all five switches default on", () => {
-    expect(DEFAULT_FEATURE_FLAGS).toEqual({
-      webdav: true,
-      mcp: true,
-      apiKey: true,
-      sites: true,
-      imageHost: true,
-    });
+  test("WebDAV defaults on", () => {
+    expect(DEFAULT_FEATURE_FLAGS).toEqual({ webdav: true });
   });
 
   test("missing or corrupt payload falls back to defaults", () => {
@@ -40,16 +32,15 @@ describe("feature flag defaults", () => {
       ...DEFAULT_FEATURE_FLAGS,
       webdav: false,
     });
-    expect(normalizeFeatureFlags({ webdav: "off", mcp: false })).toEqual({
-      ...DEFAULT_FEATURE_FLAGS,
-      mcp: false,
-    });
+    expect(normalizeFeatureFlags({ webdav: "off" })).toEqual(
+      DEFAULT_FEATURE_FLAGS
+    );
   });
 
   test("parseConfigPatch accepts partial booleans only", () => {
-    expect(parseConfigPatch({ webdav: false, mcp: true })).toEqual({
+    expect(parseConfigPatch({ webdav: false })).toEqual({
       ok: true,
-      patch: { webdav: false, mcp: true },
+      patch: { webdav: false },
     });
     expect(parseConfigPatch({ webdav: "false" }).ok).toBe(false);
     expect(parseConfigPatch({}).ok).toBe(false);
@@ -65,46 +56,32 @@ describe("PATCH /api/config auth", () => {
   test("valid Basic session is allowed", () => {
     expect(
       authorizeConfigWrite(requestWith({ Authorization: basic }), user, pass)
-    ).toBe("ok");
+    ).toBe(true);
   });
 
-  test("API key Bearer is rejected", () => {
+  test("Bearer and X-Api-Key are not accepted", () => {
     expect(
       authorizeConfigWrite(
         requestWith({ Authorization: "Bearer fd_abc" }),
         user,
         pass
       )
-    ).toBe("api-key-forbidden");
-  });
-
-  test("X-Api-Key is rejected", () => {
+    ).toBe(false);
     expect(
       authorizeConfigWrite(requestWith({ "X-Api-Key": "fd_abc" }), user, pass)
-    ).toBe("api-key-forbidden");
+    ).toBe(false);
   });
 
   test("missing credentials is unauthorized", () => {
-    expect(authorizeConfigWrite(requestWith({}), user, pass)).toBe(
-      "unauthorized"
-    );
+    expect(authorizeConfigWrite(requestWith({}), user, pass)).toBe(false);
   });
 });
 
-describe("drive-host product route 404s", () => {
-  const off = {
-    ...DEFAULT_FEATURE_FLAGS,
-    webdav: false,
-    mcp: false,
-    apiKey: false,
-  };
+describe("WebDAV route gate", () => {
+  const off = { ...DEFAULT_FEATURE_FLAGS, webdav: false };
 
   test("webdav mount is 404 when the switch is off", () => {
-    const blocked = gateDriveProductRoute(
-      "/webdav",
-      off,
-      requestWith({})
-    );
+    const blocked = gateDriveProductRoute("/webdav", off, requestWith({}));
     expect(blocked?.status).toBe(404);
     expect(
       gateDriveProductRoute("/webdav/docs", off, requestWith({}))?.status
@@ -121,46 +98,18 @@ describe("drive-host product route 404s", () => {
     ).toBeNull();
   });
 
-  test("mcp is 404 when the MCP switch is off", () => {
-    const flags = { ...DEFAULT_FEATURE_FLAGS, mcp: false };
-    expect(
-      gateDriveProductRoute("/mcp", flags, requestWith({}))?.status
-    ).toBe(404);
-  });
-
-  test("mcp is 404 when API Key is off even if MCP is on", () => {
-    const flags = { ...DEFAULT_FEATURE_FLAGS, apiKey: false, mcp: true };
-    expect(
-      gateDriveProductRoute("/mcp", flags, requestWith({}))?.status
-    ).toBe(404);
-  });
-
   test("loadFeatureFlags uses defaults when the object is missing", async () => {
     await expect(loadFeatureFlags(mockBucket())).resolves.toEqual(
       DEFAULT_FEATURE_FLAGS
     );
   });
 
-  test("authorizeApiKey returns 401 when the API Key switch is off", async () => {
-    const bucket = mockBucket({
-      [CONFIG_KEY]: { ...DEFAULT_FEATURE_FLAGS, apiKey: false },
-    });
-    const response = await authorizeApiKey(
-      new Request("https://drive.example/api/list", {
-        headers: { "X-Api-Key": "fd_secret" },
-      }),
-      bucket
-    );
-    expect(response).toBeInstanceOf(Response);
-    expect((response as Response).status).toBe(401);
-  });
-
-  test("enabled routes are not gated", () => {
+  test("enabled route is not gated and unrelated paths pass through", () => {
     expect(
       gateDriveProductRoute("/webdav", DEFAULT_FEATURE_FLAGS, requestWith({}))
     ).toBeNull();
     expect(
-      gateDriveProductRoute("/mcp", DEFAULT_FEATURE_FLAGS, requestWith({}))
+      gateDriveProductRoute("/api/config", off, requestWith({}))
     ).toBeNull();
   });
 });

@@ -2,7 +2,7 @@ import { vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 import LoginDialog from "../../LoginDialog";
-import { setLang, strings, translate } from "../strings";
+import { strings, translate } from "../strings";
 
 const mockLogin = vi.fn();
 const mockAuthFetch = vi.fn();
@@ -18,9 +18,7 @@ vi.mock("../auth", () => ({
   },
 }));
 
-beforeEach(() => {
-  setLang("zh");
-  mockLogin.mockReset();
+beforeEach(() => {  mockLogin.mockReset();
   mockAuthFetch.mockReset();
 });
 

@@ -2,7 +2,7 @@ import { vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 
 import App, { enqueueSnack, SnackbarMessage } from "../../App";
-import { setLang, strings } from "../strings";
+import { strings } from "../strings";
 
 vi.mock("../transferQueue", () => {
   return {
@@ -20,13 +20,6 @@ vi.mock("../../Main", () => ({
   default: () => <div>main-stub</div>,
 }));
 
-// 真实 CommandPalette 会引 transfer.ts → p-limit（ESM-only），单测环境无法
-// 直载，套件加载即崩。App 层测试只需验证 cmd/ctrl+K 能开关面板，桩化即可。
-vi.mock("../../CommandPalette", () => ({
-  __esModule: true,
-  default: ({ open }: { open: boolean }) =>
-    open ? <div>command-palette-stub</div> : null,
-}));
 
 vi.mock("../../LoginDialog", () => ({
   __esModule: true,
@@ -38,14 +31,8 @@ vi.mock("../../TransferManager", () => ({
   default: () => null,
 }));
 
-vi.mock("../../ApiKeysPanel", () => ({
-  __esModule: true,
-  default: () => null,
-}));
 
-beforeEach(() => {
-  setLang("zh");
-  localStorage.clear();
+beforeEach(() => {  localStorage.clear();
 });
 
 describe("enqueueSnack", () => {
@@ -74,9 +61,4 @@ describe("App", () => {
     expect(document.activeElement).toBe(input);
   });
 
-  test("cmd/ctrl+K opens command palette", () => {
-    render(<App />);
-    fireEvent.keyDown(window, { key: "k", ctrlKey: true });
-    expect(screen.getByText("command-palette-stub")).toBeInTheDocument();
-  });
 });

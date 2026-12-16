@@ -1,166 +1,169 @@
-import { ThemeModePreference } from "./app/prefs";
 import { useState } from "react";
 import {
-  Alert,
   Box,
   Button,
   CircularProgress,
-  FormControlLabel,
-  Stack,
   Switch,
-  Typography,
   ToggleButton,
   ToggleButtonGroup,
+  Typography,
 } from "@mui/material";
-import ChecklistIcon from "@mui/icons-material/Checklist";
-import HubIcon from "@mui/icons-material/Hub";
 
-import { FeatureFlagName, FeatureFlags, useFeatures } from "./app/features";
+import { ThemeModePreference } from "./app/prefs";
+import { useFeatures } from "./app/features";
 import { NotifyFn } from "./app/notify";
 import { strings } from "./app/strings";
 import { errorMessage } from "./app/utils";
-import BackupCronCard from "./BackupCronCard";
-import ImageHostExportCard from "./ImageHostExportCard";
-import McpExportCard from "./McpExportCard";
-import AgentsSkillCard from "./AgentsSkillCard";
-import MobileUploadCard from "./MobileUploadCard";
 import StorageCard from "./StorageCard";
+import WebDavPanel from "./WebDavPanel";
 
-const SWITCHES: Array<{
-  key: FeatureFlagName;
-  label: string;
-  hint: string;
-}> = [
-  { key: "webdav", label: "flagWebdav", hint: "flagWebdavHint" },
-  { key: "mcp", label: "flagMcp", hint: "flagMcpHint" },
-  { key: "apiKey", label: "flagApiKey", hint: "flagApiKeyHint" },
-  { key: "sites", label: "flagSites", hint: "flagSitesHint" },
-  { key: "imageHost", label: "flagImageHost", hint: "flagImageHostHint" },
-];
+const cardSx = {
+  p: { xs: 2, sm: 2.5 },
+  mb: 2,
+  border: "1px solid",
+  borderColor: "divider",
+  borderRadius: 1.5,
+  backgroundColor: "background.paper",
+} as const;
 
 function SettingsView({
   onNotify,
   themeMode,
   onThemeModeChange,
-  onOpenSetup,
-  onOpenMcp,
 }: {
   onNotify: NotifyFn;
   themeMode?: ThemeModePreference;
   onThemeModeChange?: (mode: ThemeModePreference) => void;
-  onOpenSetup?: () => void;
-  onOpenMcp?: () => void;
 }) {
-  const { flags, sitesHost, updateFlags } = useFeatures();
-  const [pending, setPending] = useState<FeatureFlagName | null>(null);
+  const { flags, updateFlags } = useFeatures();
+  const [pending, setPending] = useState(false);
+  const [showWebDav, setShowWebDav] = useState(false);
 
-  const toggle = async (key: FeatureFlagName, value: boolean) => {
-    setPending(key);
+  const toggleWebdav = async (value: boolean) => {
+    setPending(true);
     try {
-      await updateFlags({ [key]: value } as Partial<FeatureFlags>);
+      await updateFlags({ webdav: value });
       onNotify(strings.flagSaved, "success");
     } catch (error) {
       onNotify(errorMessage(error) || strings.flagSaveFailed, "error");
     } finally {
-      setPending(null);
+      setPending(false);
     }
   };
 
   return (
-    <Box sx={{ px: { xs: 2, sm: 4 }, py: 3, maxWidth: 960, mx: "auto", minHeight: 0 }}>
-      <Typography variant="h6" sx={{ mb: 0.5 }}>
-        {strings.settingsTitle}
+    <Box
+      sx={{
+        px: { xs: 2, sm: 3 },
+        py: { xs: 2, sm: 2.5 },
+        maxWidth: 920,
+        mx: "auto",
+        minHeight: 0,
+      }}
+    >
+      <Typography
+        component="h1"
+        sx={{
+          fontSize: { xs: "1.4rem", sm: "1.65rem" },
+          fontWeight: 700,
+          letterSpacing: "-0.02em",
+        }}
+      >
+        {strings.settings}
       </Typography>
-      <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+      <Typography color="text.secondary" sx={{ fontSize: 13, mt: 0.5, mb: 2.5 }}>
         {strings.settingsHint}
       </Typography>
-      {onThemeModeChange && <Box sx={{ p: 2.5, mb: 3, bgcolor: "background.paper", border: "1px solid", borderColor: "divider", borderRadius: 3 }}>
-        <Typography variant="subtitle1" sx={{ mb: 1.5 }}>{strings.appearance}</Typography>
-        <ToggleButtonGroup exclusive value={themeMode} onChange={(_, mode: ThemeModePreference | null) => mode && onThemeModeChange(mode)} size="small" aria-label={strings.theme}>
-          <ToggleButton value="system">{strings.themeSystem}</ToggleButton><ToggleButton value="light">{strings.themeLight}</ToggleButton><ToggleButton value="dark">{strings.themeDark}</ToggleButton>
-        </ToggleButtonGroup>
-      </Box>}
-      {(onOpenSetup || onOpenMcp) && (
-        <Stack direction="row" spacing={1} sx={{ mb: 2, flexWrap: "wrap" }}>
-          {onOpenSetup && (
-            <Button
-              variant="outlined"
-              size="small"
-              startIcon={<ChecklistIcon />}
-              onClick={onOpenSetup}
-            >
-              {strings.setupOpenFromSettings}
-            </Button>
-          )}
-          {onOpenMcp && (
-            <Button
-              variant="outlined"
-              size="small"
-              startIcon={<HubIcon />}
-              onClick={onOpenMcp}
-            >
-              {strings.mcpPlayOpenFromSettings}
-            </Button>
-          )}
-        </Stack>
-      )}
-      <Alert severity="info" sx={{ mb: 2 }}>
-        {strings.mcpRequiresApiKey}
-      </Alert>
-      {!sitesHost && (
-        <Alert severity="warning" sx={{ mb: 2 }}>
-          <Typography variant="body2" sx={{ fontWeight: 600 }}>
-            {strings.imagesHostMissing}
+
+      {onThemeModeChange && (
+        <Box sx={cardSx}>
+          <Typography variant="subtitle1" sx={{ fontWeight: 700, mb: 1.5 }}>
+            {strings.appearance}
           </Typography>
-          <Typography variant="body2">{strings.imagesHostMissingHint}</Typography>
-        </Alert>
-      )}
-      <StorageCard />
-      <Typography variant="subtitle1" sx={{ mb: 1.5 }}>{strings.featureSettings}</Typography>
-      <Stack spacing={1.5}>
-        {SWITCHES.map((item) => (
-          <Box
-            key={item.key}
+          <ToggleButtonGroup
+            exclusive
+            value={themeMode}
+            onChange={(_, mode: ThemeModePreference | null) => {
+              if (mode) onThemeModeChange(mode);
+            }}
+            size="small"
+            aria-label={strings.theme}
             sx={{
-              px: 1.5,
-              py: 1,
-              borderRadius: 2,
+              backgroundColor: "background.default",
               border: "1px solid",
               borderColor: "divider",
-              backgroundColor: "background.paper",
+              borderRadius: 1.25,
+              "& .MuiToggleButton-root": {
+                border: 0,
+                px: 2,
+                py: 0.5,
+                "&.Mui-selected": {
+                  backgroundColor: "background.paper",
+                  color: "primary.main",
+                  fontWeight: 600,
+                },
+              },
             }}
           >
-            <FormControlLabel
-              sx={{ alignItems: "flex-start", ml: 0, mr: 0, width: "100%" }}
-              control={
-                pending === item.key ? (
-                  <CircularProgress size={22} sx={{ mx: 1.25, mt: 0.75 }} />
-                ) : (
-                  <Switch
-                    checked={flags[item.key]}
-                    onChange={(event) => toggle(item.key, event.target.checked)}
-                    slotProps={{ input: { "aria-label": strings[item.label] } }}
-                  />
-                )
-              }
-              label={
-                <Box sx={{ py: 0.5 }}>
-                  <Typography sx={{ fontWeight: 700 }}>{strings[item.label]}</Typography>
-                  <Typography variant="body2" color="text.secondary">
-                    {strings[item.hint]}
-                  </Typography>
-                </Box>
-              }
+            <ToggleButton value="system">{strings.themeSystem}</ToggleButton>
+            <ToggleButton value="light">{strings.themeLight}</ToggleButton>
+            <ToggleButton value="dark">{strings.themeDark}</ToggleButton>
+          </ToggleButtonGroup>
+        </Box>
+      )}
+
+      <StorageCard />
+
+      <Box
+        sx={{
+          ...cardSx,
+          display: "flex",
+          alignItems: { xs: "flex-start", sm: "center" },
+          justifyContent: "space-between",
+          flexDirection: { xs: "column", sm: "row" },
+          gap: 2,
+        }}
+      >
+        <Box>
+          <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
+            {strings.webdav}
+          </Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ mt: 0.25 }}>
+            {strings.flagWebdavHint}
+          </Typography>
+        </Box>
+        <Box
+          sx={{
+            display: "flex",
+            alignItems: "center",
+            gap: 1,
+            flexShrink: 0,
+          }}
+        >
+          {pending ? (
+            <CircularProgress size={22} />
+          ) : (
+            <Switch
+              checked={flags.webdav}
+              onChange={(event) => void toggleWebdav(event.target.checked)}
+              inputProps={{ "aria-label": strings.flagWebdav }}
             />
-          </Box>
-        ))}
-        <Typography variant="subtitle1" sx={{ pt: 2 }}>{strings.clientConnections}</Typography>
-        <McpExportCard onNotify={onNotify} />
-        <AgentsSkillCard onNotify={onNotify} />
-        <BackupCronCard onNotify={onNotify} />
-        <ImageHostExportCard onNotify={onNotify} />
-        <MobileUploadCard onNotify={onNotify} />
-      </Stack>
+          )}
+          <Button
+            size="small"
+            variant="outlined"
+            onClick={() => setShowWebDav(true)}
+          >
+            {strings.webdavTitle}
+          </Button>
+        </Box>
+      </Box>
+
+      <WebDavPanel
+        open={showWebDav}
+        onClose={() => setShowWebDav(false)}
+        onNotify={onNotify}
+      />
     </Box>
   );
 }

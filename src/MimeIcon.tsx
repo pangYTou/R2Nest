@@ -22,44 +22,44 @@ import { useTheme } from "@mui/material/styles";
 import { fileIconKind } from "./app/preview";
 
 const KIND_COLOR: Record<string, string> = {
-  folder: "#f38020",
-  image: "#2e9a6e",
-  video: "#c4472c",
-  audio: "#7b5ea7",
-  pdf: "#c4472c",
-  zip: "#8a5a2b",
-  json: "#c47b1a",
-  html: "#d35426",
-  css: "#3b6ea8",
-  js: "#b8860b",
-  code: "#3d6b99",
-  text: "#5c6b7a",
-  csv: "#3d7a4a",
-  shell: "#4a5560",
-  slides: "#c9573f",
-  ebook: "#3d7a4a",
-  font: "#8e6fc0",
-  other: "#6b7280",
+  image: "#0EA5E9",
+  video: "#6366F1",
+  audio: "#8B5CF6",
+  pdf: "#EF4444",
+  zip: "#64748B",
+  json: "#0284C7",
+  html: "#0D9488",
+  css: "#2563EB",
+  js: "#D97706",
+  code: "#475569",
+  text: "#64748B",
+  csv: "#059669",
+  shell: "#475569",
+  slides: "#EA580C",
+  ebook: "#059669",
+  font: "#9333EA",
+  other: "#64748B",
 };
 
 // 暗色背景下过暗的几类图标换用提亮色（覆盖全部分类，避免暗底低对比）
 const KIND_COLOR_DARK: Record<string, string> = {
-  zip: "#c99b6a",
-  css: "#7aa5d8",
-  code: "#7aa5d8",
-  text: "#8fa0b0",
-  shell: "#9fb0bd",
-  csv: "#66b884",
-  js: "#d4a017",
-  json: "#e09a3a",
-  html: "#e8763f",
-  slides: "#e07a5f",
-  video: "#e06a4f",
-  pdf: "#e06a4f",
-  audio: "#a98fd0",
-  font: "#b39ddb",
-  ebook: "#66b884",
-  image: "#4db884",
+  image: "#38BDF8",
+  video: "#818CF8",
+  audio: "#A78BFA",
+  pdf: "#F87171",
+  zip: "#94A3B8",
+  json: "#38BDF8",
+  html: "#2DD4BF",
+  css: "#60A5FA",
+  js: "#FBBF24",
+  code: "#94A3B8",
+  text: "#94A3B8",
+  csv: "#34D399",
+  shell: "#94A3B8",
+  slides: "#FB923C",
+  ebook: "#34D399",
+  font: "#C084FC",
+  other: "#94A3B8",
 };
 
 function MimeIcon({
@@ -74,9 +74,11 @@ function MimeIcon({
   const theme = useTheme();
   const kind = fileIconKind({ contentType, name });
   const color =
-    (theme.palette.mode === "dark" ? KIND_COLOR_DARK[kind] : undefined) ||
-    KIND_COLOR[kind] ||
-    KIND_COLOR.other;
+    kind === "folder"
+      ? theme.palette.primary.main
+      : (theme.palette.mode === "dark" ? KIND_COLOR_DARK[kind] : undefined) ||
+        KIND_COLOR[kind] ||
+        KIND_COLOR.other;
   const sx = { color };
   if (kind === "folder") return <FolderIcon fontSize={fontSize} sx={sx} />;
   if (kind === "image") return <ImageIcon fontSize={fontSize} sx={sx} />;

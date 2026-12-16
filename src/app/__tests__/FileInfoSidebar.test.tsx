@@ -5,7 +5,7 @@ import { ThemeProvider, createTheme } from "@mui/material/styles";
 
 import FileInfoSidebar from "../../FileInfoSidebar";
 import { downloadFile, downloadFolderArchive } from "../transfer";
-import { setLang, strings, translate } from "../strings";
+import { strings, translate } from "../strings";
 import { FileItem } from "../types";
 
 vi.mock("../transfer", () => ({
@@ -69,9 +69,7 @@ beforeAll(() => {
   });
 });
 
-beforeEach(() => {
-  setLang("zh");
-  mockDownload.mockReset();
+beforeEach(() => {  mockDownload.mockReset();
   mockDownload.mockResolvedValue(undefined);
   mockArchive.mockReset();
   mockArchive.mockResolvedValue(undefined);

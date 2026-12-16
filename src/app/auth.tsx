@@ -94,6 +94,7 @@ export async function authFetch(
   const authorization = basicAuthHeader();
   if (authorization) headers.set("Authorization", authorization);
   // Lets /webdav keep serving the file manager when the WebDAV mount switch is off.
+  // Header name is kept for compatibility with cached pages from before the rename.
   headers.set("X-Davflare-UI", "1");
 
   const response = await fetch(resolved, { ...init, headers });

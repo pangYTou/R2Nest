@@ -12,17 +12,14 @@ import {
   Close,
   FolderOutlined,
   ShareOutlined,
-  Language,
-  ImageOutlined,
   DeleteOutline,
   SettingsOutlined,
   PushPinOutlined,
-  AutoAwesomeOutlined,
 } from "@mui/icons-material";
-import { useFeatures } from "./app/features";
 import { Route } from "./app/route";
 import { FolderShortcut, useFolderShortcuts } from "./app/shortcuts";
 import { strings } from "./app/strings";
+import SidebarStorage from "./SidebarStorage";
 
 export default function WorkspaceNavigation({
   route,
@@ -33,33 +30,14 @@ export default function WorkspaceNavigation({
   navigate: (route: Route) => void;
   onOpenShortcut: (item: FolderShortcut) => void;
 }) {
-  const { flags } = useFeatures();
   const { items, remove } = useFolderShortcuts();
   const links: Array<{
-    kind: "folder" | "shares" | "sites" | "images" | "trash";
+    kind: "folder" | "shares" | "trash";
     label: string;
     icon: JSX.Element;
   }> = [
     { kind: "folder", label: strings.files, icon: <FolderOutlined /> },
     { kind: "shares", label: strings.shares, icon: <ShareOutlined /> },
-    ...(flags.sites
-      ? [
-          {
-            kind: "sites" as const,
-            label: strings.sitesSection,
-            icon: <Language />,
-          },
-        ]
-      : []),
-    ...(flags.imageHost
-      ? [
-          {
-            kind: "images" as const,
-            label: strings.imagesSection,
-            icon: <ImageOutlined />,
-          },
-        ]
-      : []),
     { kind: "trash", label: strings.trash, icon: <DeleteOutline /> },
   ];
   return (
@@ -67,13 +45,13 @@ export default function WorkspaceNavigation({
       component="nav"
       aria-label={strings.navigation}
       sx={{
-        width: 232,
+        width: 226,
         height: "100%",
         display: "flex",
         flexDirection: "column",
         px: 1.5,
-        py: 2.5,
-        gap: 1,
+        py: 2,
+        gap: 0.25,
         bgcolor: "background.paper",
         borderRight: "1px solid",
         borderColor: "divider",
@@ -83,11 +61,17 @@ export default function WorkspaceNavigation({
       <Typography
         variant="overline"
         color="text.secondary"
-        sx={{ px: 1.5, letterSpacing: 1.5 }}
+        sx={{
+          px: 1.5,
+          pt: 0.5,
+          fontSize: 11,
+          fontWeight: 700,
+          letterSpacing: 1.2,
+        }}
       >
         {strings.workspace}
       </Typography>
-      <List disablePadding>
+      <List disablePadding sx={{ mb: 1 }}>
         {links.map((link) => (
           <ListItemButton
             key={link.kind}
@@ -96,20 +80,24 @@ export default function WorkspaceNavigation({
               navigate(
                 link.kind === "folder"
                   ? { kind: "folder", path: "" }
-                  : { kind: link.kind },
+                  : { kind: link.kind }
               )
             }
             sx={{
               borderRadius: 2,
               mb: 0.5,
-              minHeight: 44,
+              minHeight: 40,
+              px: 1.25,
               "&.Mui-selected": {
                 color: "primary.main",
+                backgroundColor: (theme) => theme.palette.action.selected,
                 "& .MuiListItemIcon-root": { color: "primary.main" },
               },
             }}
           >
-            <ListItemIcon sx={{ minWidth: 36 }}>{link.icon}</ListItemIcon>
+            <ListItemIcon sx={{ minWidth: 34, color: "text.secondary" }}>
+              {link.icon}
+            </ListItemIcon>
             <ListItemText
               primary={link.label}
               primaryTypographyProps={{
@@ -120,16 +108,15 @@ export default function WorkspaceNavigation({
           </ListItemButton>
         ))}
       </List>
-      <Divider sx={{ my: 1 }} />
       <Typography
         variant="overline"
         color="text.secondary"
-        sx={{ px: 1.5, letterSpacing: 1.5 }}
+        sx={{ px: 1.5, fontSize: 11, fontWeight: 700, letterSpacing: 1.2 }}
       >
         {strings.shortcuts}
       </Typography>
       {!items.length && (
-        <Typography variant="caption" sx={{ px: 1.5, lineHeight: 1.8 }}>
+        <Typography variant="caption" sx={{ px: 1.5, py: 0.5, lineHeight: 1.8 }}>
           {strings.shortcutsHint}
         </Typography>
       )}
@@ -142,10 +129,10 @@ export default function WorkspaceNavigation({
             <ListItemButton
               onClick={() => onOpenShortcut(item)}
               title={item.path || "/"}
-              sx={{ minWidth: 0, borderRadius: 2 }}
+              sx={{ minWidth: 0, borderRadius: 2, py: 0.5 }}
             >
-              <ListItemIcon sx={{ minWidth: 30 }}>
-                <PushPinOutlined sx={{ fontSize: 17 }} />
+              <ListItemIcon sx={{ minWidth: 28, color: "text.secondary" }}>
+                <PushPinOutlined sx={{ fontSize: 16 }} />
               </ListItemIcon>
               <ListItemText
                 primary={item.name}
@@ -156,41 +143,39 @@ export default function WorkspaceNavigation({
               size="small"
               aria-label={`${strings.removeShortcut}: ${item.name}`}
               onClick={() => remove(item.path)}
+              sx={{ ml: -0.5, mr: 0.5, p: 0.5, flexShrink: 0, color: "text.secondary" }}
             >
-              <Close sx={{ fontSize: 15 }} />
+              <Close sx={{ fontSize: 16 }} />
             </IconButton>
           </Box>
         ))}
       </List>
-      <Divider />
-      {flags.mcp && flags.apiKey && (
+      <Box sx={{ mt: "auto", pt: 1.5 }}>
+        <SidebarStorage />
+        <Divider sx={{ mb: 1 }} />
         <ListItemButton
-          sx={{ borderRadius: 2, flex: "0 0 auto" }}
-          selected={route.kind === "mcp"}
-          onClick={() => navigate({ kind: "mcp" })}
+          selected={route.kind === "settings"}
+          onClick={() => navigate({ kind: "settings" })}
+          sx={{
+            borderRadius: 2,
+            minHeight: 40,
+            px: 1.25,
+            "&.Mui-selected": {
+              color: "primary.main",
+              backgroundColor: (theme) => theme.palette.action.selected,
+              "& .MuiListItemIcon-root": { color: "primary.main" },
+            },
+          }}
         >
-          <ListItemIcon sx={{ minWidth: 36 }}>
-            <AutoAwesomeOutlined />
+          <ListItemIcon sx={{ minWidth: 34, color: "text.secondary" }}>
+            <SettingsOutlined />
           </ListItemIcon>
           <ListItemText
-            primary={strings.mcpPlayTitle}
-            primaryTypographyProps={{ fontSize: 13 }}
+            primary={strings.settings}
+            primaryTypographyProps={{ fontSize: 14, fontWeight: 500 }}
           />
         </ListItemButton>
-      )}
-      <ListItemButton
-        sx={{ borderRadius: 2, flex: "0 0 auto" }}
-        selected={route.kind === "settings"}
-        onClick={() => navigate({ kind: "settings" })}
-      >
-        <ListItemIcon sx={{ minWidth: 36 }}>
-          <SettingsOutlined />
-        </ListItemIcon>
-        <ListItemText
-          primary={strings.settings}
-          primaryTypographyProps={{ fontSize: 14 }}
-        />
-      </ListItemButton>
+      </Box>
     </Box>
   );
 }

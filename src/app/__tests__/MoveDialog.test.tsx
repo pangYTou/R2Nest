@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 import MoveDialog from "../../MoveDialog";
 import { fetchPath } from "../transfer";
-import { setLang, strings } from "../strings";
+import { strings } from "../strings";
 
 vi.mock("../transfer", () => ({
   fetchPath: vi.fn(),
@@ -15,9 +15,7 @@ function folderItem(key: string, name = key) {
   return { key, name, isDir: true, size: 0, uploaded: "", contentType: "application/x-directory" };
 }
 
-beforeEach(() => {
-  setLang("zh");
-  mockFetchPath.mockReset();
+beforeEach(() => {  mockFetchPath.mockReset();
 });
 
 describe("MoveDialog", () => {

@@ -459,7 +459,7 @@ describe("webdav GET / HEAD", () => {
     expect(response.status).toBe(200);
     expect(response.headers.get("Content-Type")).toContain("text/html");
     const html = await response.text();
-    expect(html).toContain("Davflare");
+    expect(html).toContain("R2Nest");
     expect(html).toContain('href="/webdav/docs/a.txt"');
     expect(html).toContain('href="/webdav/"');
     // 暖纸感列表页：面包屑当前段、文件大小与日期列

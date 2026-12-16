@@ -2,16 +2,14 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { vi } from "vitest";
 import StorageCard from "../../StorageCard";
 import { authFetch } from "../auth";
-import { setLang, strings } from "../strings";
+import { strings } from "../strings";
 
 vi.mock("../auth", () => ({ authFetch: vi.fn() }));
 const initial = { usedBytes: 900_000_000, reservedBytes: 10_000_000, limitBytes: 1_000_000_000, pendingOperations: 0, failedOperations: 0, incompleteUploads: 0 };
 const fetchMock = vi.mocked(authFetch);
 
 beforeEach(() => {
-  vi.resetAllMocks();
-  setLang("en");
-  fetchMock.mockImplementation(async (_input, init) => {
+  vi.resetAllMocks();  fetchMock.mockImplementation(async (_input, init) => {
     const patch = init?.body ? JSON.parse(String(init.body)) : {};
     return new Response(JSON.stringify({ ...initial, ...patch }));
   });

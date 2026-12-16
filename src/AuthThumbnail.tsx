@@ -167,7 +167,7 @@ const ThumbnailFrame = forwardRef<HTMLDivElement, ThumbnailFrameProps>(function 
             backgroundImage:
               mode === "dark"
                 ? "conic-gradient(rgba(255,255,255,0.14) 25%, transparent 0 50%, rgba(255,255,255,0.14) 0 75%, transparent 0)"
-                : `conic-gradient(${alpha("#1c1610", 0.12)} 25%, transparent 0 50%, ${alpha("#1c1610", 0.12)} 0 75%, transparent 0)`,
+                : `conic-gradient(${alpha("#0F172A", 0.12)} 25%, transparent 0 50%, ${alpha("#0F172A", 0.12)} 0 75%, transparent 0)`,
             backgroundSize: "12px 12px",
             // blur-up：blob 就绪后从类型图标占位淡入
             opacity: loaded ? 1 : 0,

@@ -1,8 +1,8 @@
 import { Zip, ZipPassThrough } from "fflate";
-import { decodeRawPath } from "./_apikey";
+import { decodeRawPath } from "./_api";
 
 // 把选中键（文件或目录）打包为 zip 流。目录递归收齐后代，空目录写占位条目。
-// archive（会话 Basic + API Key）与 share（目录分享）共用；MCP zip 经 archive 同样走这里。
+// archive（会话 Basic）与 share（目录分享）共用。
 
 /** PKZIP APPNOTE 4.4.2.2：made-by 主机 3 = Unix。 */
 export const ZIP_OS_UNIX = 3;

@@ -1,4 +1,3 @@
-import { dictionary, setLang } from "../strings";
 import {
   basename,
   encodeKey,
@@ -29,58 +28,26 @@ describe("utils / humanReadableSize", () => {
   });
 });
 
-describe("utils / formatEta", () => {
-  afterEach(() => setLang("zh"));
-
-  test("无效或零值返回空串", () => {
+describe("utils / formatEta", () => {  test("无效或零值返回空串", () => {
     expect(formatEta(0)).toBe("");
     expect(formatEta(-5)).toBe("");
     expect(formatEta(Infinity)).toBe("");
   });
 
-  test("三种时长档位（中文）", () => {
-    setLang("zh");
-    expect(formatEta(45)).toBe("45 秒");
+  test("三种时长档位（中文）", () => {    expect(formatEta(45)).toBe("45 秒");
     expect(formatEta(130)).toBe("2 分 10 秒");
     expect(formatEta(3670)).toBe("1 时 1 分");
   });
 
-  test("英文档位", () => {
-    setLang("en");
-    expect(formatEta(45)).toBe("45s");
-    expect(formatEta(130)).toBe("2m 10s");
-    expect(formatEta(3670)).toBe("1h 1m");
-  });
-
-  test("ETA 文案 key 在字典中双语齐全", () => {
-    for (const key of ["etaSeconds", "etaMinSec", "etaHourMin"]) {
-      expect(dictionary[key].zh).not.toBe("");
-      expect(dictionary[key].en).not.toBe("");
-    }
-  });
 });
 
-describe("utils / formatRelativeDateTime", () => {
-  afterEach(() => setLang("zh"));
-
-  test("无效日期返回空串", () => {
+describe("utils / formatRelativeDateTime", () => {  test("无效日期返回空串", () => {
     expect(formatRelativeDateTime("not-a-date")).toBe("");
   });
 
-  test("刚刚 / 分钟前 / 小时前（中文）", () => {
-    setLang("zh");
-    expect(formatRelativeDateTime(new Date(Date.now() - 30_000))).toBe("刚刚");
+  test("刚刚 / 分钟前 / 小时前（中文）", () => {    expect(formatRelativeDateTime(new Date(Date.now() - 30_000))).toBe("刚刚");
     expect(formatRelativeDateTime(minutesAgo(5))).toBe("5 分钟前");
     expect(formatRelativeDateTime(minutesAgo(120))).toBe("2 小时前");
-  });
-
-  test("英文相对时间", () => {
-    setLang("en");
-    expect(formatRelativeDateTime(new Date(Date.now() - 30_000))).toBe(
-      "Just now"
-    );
-    expect(formatRelativeDateTime(minutesAgo(5))).toBe("5 min ago");
-    expect(formatRelativeDateTime(minutesAgo(120))).toBe("2h ago");
   });
 
   test("超过 24 小时或未来时间回退日期显示", () => {

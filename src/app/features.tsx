@@ -10,45 +10,28 @@ import React, {
 import { authFetch, useAuth } from "./auth";
 import { translate } from "./strings";
 
-export type FeatureFlagName =
-  | "webdav"
-  | "mcp"
-  | "apiKey"
-  | "sites"
-  | "imageHost";
+export type FeatureFlagName = "webdav";
 
 export interface FeatureFlags {
   webdav: boolean;
-  mcp: boolean;
-  apiKey: boolean;
-  sites: boolean;
-  imageHost: boolean;
 }
 
 export const DEFAULT_FEATURE_FLAGS: FeatureFlags = {
   webdav: true,
-  mcp: true,
-  apiKey: true,
-  sites: true,
-  imageHost: true,
 };
 
 export interface AppConfig {
   username: string;
   publicRead: boolean;
-  sitesHost: string | null;
   flags: FeatureFlags;
 }
 
 function flagsFromPayload(data: Record<string, unknown>): FeatureFlags {
-  const pick = (key: FeatureFlagName): boolean =>
-    typeof data[key] === "boolean" ? (data[key] as boolean) : DEFAULT_FEATURE_FLAGS[key];
   return {
-    webdav: pick("webdav"),
-    mcp: pick("mcp"),
-    apiKey: pick("apiKey"),
-    sites: pick("sites"),
-    imageHost: pick("imageHost"),
+    webdav:
+      typeof data.webdav === "boolean"
+        ? data.webdav
+        : DEFAULT_FEATURE_FLAGS.webdav,
   };
 }
 
@@ -58,7 +41,6 @@ export function parseAppConfig(data: unknown): AppConfig {
   return {
     username: typeof src.username === "string" ? src.username : "",
     publicRead: src.publicRead === true,
-    sitesHost: typeof src.sitesHost === "string" && src.sitesHost ? src.sitesHost : null,
     flags: flagsFromPayload(src),
   };
 }
@@ -88,7 +70,6 @@ export async function patchFeatureFlags(
 interface FeaturesContextValue {
   config: AppConfig;
   flags: FeatureFlags;
-  sitesHost: string | null;
   refresh: () => Promise<void>;
   updateFlags: (patch: Partial<FeatureFlags>) => Promise<void>;
 }
@@ -97,11 +78,9 @@ const FeaturesContext = createContext<FeaturesContextValue>({
   config: {
     username: "",
     publicRead: false,
-    sitesHost: null,
     flags: DEFAULT_FEATURE_FLAGS,
   },
   flags: DEFAULT_FEATURE_FLAGS,
-  sitesHost: null,
   refresh: async () => {},
   updateFlags: async () => {},
 });
@@ -115,7 +94,6 @@ export function FeaturesProvider({ children }: { children: React.ReactNode }) {
   const [config, setConfig] = useState<AppConfig>({
     username: "",
     publicRead: false,
-    sitesHost: null,
     flags: DEFAULT_FEATURE_FLAGS,
   });
 
@@ -133,7 +111,6 @@ export function FeaturesProvider({ children }: { children: React.ReactNode }) {
       setConfig({
         username: "",
         publicRead: false,
-        sitesHost: null,
         flags: DEFAULT_FEATURE_FLAGS,
       });
       return;
@@ -149,7 +126,6 @@ export function FeaturesProvider({ children }: { children: React.ReactNode }) {
     () => ({
       config,
       flags: config.flags,
-      sitesHost: config.sitesHost,
       refresh,
       updateFlags,
     }),
