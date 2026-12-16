@@ -12,7 +12,6 @@ import {
   useMediaQuery,
 } from "@mui/material";
 import {
-  PushPinOutlined,
   ContentCopy as CopyIcon,
   ContentCut as CutIcon,
   Delete as DeleteIcon,
@@ -28,7 +27,6 @@ import { FileItem } from "./app/types";
 import { strings } from "./app/strings";
 
 export type FileAction =
-  | "shortcut"
   | "open"
   | "download"
   | "details"
@@ -46,7 +44,6 @@ const ACTIONS: Array<{
   filesOnly?: boolean;
   dirsOnly?: boolean;
 }> = [
-  { id: "shortcut", labelKey: "addShortcut", icon: <PushPinOutlined />, dirsOnly: true },
   { id: "open", labelKey: "open", icon: <OpenIcon /> },
   { id: "download", labelKey: "download", icon: <DownloadIcon /> },
   { id: "details", labelKey: "detailsOpen", icon: <DetailsIcon /> },
@@ -63,13 +60,11 @@ function FileActionSheet({
   anchorPosition,
   onClose,
   onAction,
-  shortcutPinned = false,
 }: {
   file: FileItem | null;
   anchorPosition: { top: number; left: number } | null;
   onClose: () => void;
   onAction: (action: FileAction, file: FileItem) => void;
-  shortcutPinned?: boolean;
 }) {
   const isPhone = useMediaQuery("(max-width:600px)");
   const open = Boolean(file);
@@ -77,7 +72,7 @@ function FileActionSheet({
     if (action.filesOnly && (!file || file.isDir)) return false;
     if (action.dirsOnly && (!file || !file.isDir)) return false;
     return true;
-  }).map((action) => ({ ...action, label: strings[action.id === "shortcut" && shortcutPinned ? "removeShortcut" : action.labelKey] }));
+  }).map((action) => ({ ...action, label: strings[action.labelKey] }));
 
   const run = (action: FileAction) => {
     if (!file) return;

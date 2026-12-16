@@ -33,7 +33,6 @@ import { useClipboard } from "./app/clipboard";
 import { NotifyFn } from "./app/notify";
 import { Route } from "./app/route";
 import { SortPref, ThemeModePreference, ViewMode } from "./app/prefs";
-import { useFolderShortcuts, normalizeFolderPath } from "./app/shortcuts";
 import { Z_INDEX, warmShadow } from "./app/theme";
 import { strings, translate } from "./app/strings";
 import {
@@ -91,7 +90,6 @@ function Main({
     cut: cutToClipboard,
     clear: clearClipboard,
   } = useClipboard();
-  const shortcuts = useFolderShortcuts();
 
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [searchScope, setSearchScope] = useState<SearchScope>("folder");
@@ -315,8 +313,6 @@ function Main({
         if (action === "open") {
           if (file.isDir) navigateFolder(file.key);
           else handleOpen(file.key);
-        } else if (action === "shortcut") {
-          shortcuts.toggle(file.key, file.name);
         } else if (action === "download") {
           if (file.isDir) await downloadFolderArchive(file.key);
           else await downloadFile(file.key);
@@ -341,7 +337,7 @@ function Main({
         onNotify(errorMessage(error), "error");
       }
     },
-    [shortcuts, copyToClipboard, cutToClipboard, handleOpen, navigateFolder, onNotify]
+    [copyToClipboard, cutToClipboard, handleOpen, navigateFolder, onNotify]
   );
 
   const {
@@ -586,12 +582,6 @@ function Main({
       />
 
       <FileActionSheet
-        shortcutPinned={Boolean(
-          contextMenu &&
-            shortcuts.items.some(
-              (item) => item.path === normalizeFolderPath(contextMenu.file.key)
-            )
-        )}
         file={contextMenu?.file ?? null}
         anchorPosition={
           contextMenu ? { top: contextMenu.y, left: contextMenu.x } : null

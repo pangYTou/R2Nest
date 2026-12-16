@@ -4,11 +4,6 @@ export type DictionaryEntry = { zh: string };
 const entries: Record<string, DictionaryEntry> = {
   navigation: { zh: "导航" },
   workspace: { zh: "我的空间" },
-  shortcuts: { zh: "快捷入口" },
-  shortcutsHint: { zh: "将常用文件夹添加到这里" },
-  addShortcut: { zh: "添加快捷入口" },
-  removeShortcut: { zh: "移除快捷入口" },
-  shortcutUnavailable: { zh: "无法访问此文件夹，可重试或移除快捷入口" },
   transferAll: { zh: "全部" },
   transferActive: { zh: "进行中" },
   transferFailed: { zh: "失败" },

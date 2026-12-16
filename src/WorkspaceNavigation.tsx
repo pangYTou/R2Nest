@@ -1,7 +1,6 @@
 import {
   Box,
   Divider,
-  IconButton,
   List,
   ListItemButton,
   ListItemIcon,
@@ -9,28 +8,22 @@ import {
   Typography,
 } from "@mui/material";
 import {
-  Close,
   FolderOutlined,
   ShareOutlined,
   DeleteOutline,
   SettingsOutlined,
-  PushPinOutlined,
 } from "@mui/icons-material";
 import { Route } from "./app/route";
-import { FolderShortcut, useFolderShortcuts } from "./app/shortcuts";
 import { strings } from "./app/strings";
 import SidebarStorage from "./SidebarStorage";
 
 export default function WorkspaceNavigation({
   route,
   navigate,
-  onOpenShortcut,
 }: {
   route: Route;
   navigate: (route: Route) => void;
-  onOpenShortcut: (item: FolderShortcut) => void;
 }) {
-  const { items, remove } = useFolderShortcuts();
   const links: Array<{
     kind: "folder" | "shares" | "trash";
     label: string;
@@ -106,48 +99,6 @@ export default function WorkspaceNavigation({
               }}
             />
           </ListItemButton>
-        ))}
-      </List>
-      <Typography
-        variant="overline"
-        color="text.secondary"
-        sx={{ px: 1.5, fontSize: 11, fontWeight: 700, letterSpacing: 1.2 }}
-      >
-        {strings.shortcuts}
-      </Typography>
-      {!items.length && (
-        <Typography variant="caption" sx={{ px: 1.5, py: 0.5, lineHeight: 1.8 }}>
-          {strings.shortcutsHint}
-        </Typography>
-      )}
-      <List disablePadding sx={{ flexGrow: 1 }}>
-        {items.map((item) => (
-          <Box
-            key={item.path}
-            sx={{ display: "flex", alignItems: "center", minWidth: 0 }}
-          >
-            <ListItemButton
-              onClick={() => onOpenShortcut(item)}
-              title={item.path || "/"}
-              sx={{ minWidth: 0, borderRadius: 2, py: 0.5 }}
-            >
-              <ListItemIcon sx={{ minWidth: 28, color: "text.secondary" }}>
-                <PushPinOutlined sx={{ fontSize: 16 }} />
-              </ListItemIcon>
-              <ListItemText
-                primary={item.name}
-                primaryTypographyProps={{ noWrap: true, fontSize: 13 }}
-              />
-            </ListItemButton>
-            <IconButton
-              size="small"
-              aria-label={`${strings.removeShortcut}: ${item.name}`}
-              onClick={() => remove(item.path)}
-              sx={{ ml: -0.5, mr: 0.5, p: 0.5, flexShrink: 0, color: "text.secondary" }}
-            >
-              <Close sx={{ fontSize: 16 }} />
-            </IconButton>
-          </Box>
         ))}
       </List>
       <Box sx={{ mt: "auto", pt: 1.5 }}>

@@ -20,13 +20,10 @@ import {
   CloudUpload as CloudUploadIcon,
   CreateNewFolder as CreateNewFolderIcon,
   GridView as GridViewIcon,
-  PushPin,
-  PushPinOutlined,
   Sort as SortIcon,
   ViewList as ViewListIcon,
 } from "@mui/icons-material";
 
-import { normalizeFolderPath, useFolderShortcuts } from "./app/shortcuts";
 import { SortField, SortPref, ViewMode } from "./app/prefs";
 import { strings, translate } from "./app/strings";
 
@@ -67,12 +64,8 @@ function PathBar({
   canPaste?: boolean;
   clipboardCount?: number;
 }) {
-  const shortcuts = useFolderShortcuts();
   const parts = cwd.replace(/\/$/, "").split("/").filter(Boolean);
   const atRoot = parts.length === 0;
-  const pinned = shortcuts.items.some(
-    (item) => item.path === normalizeFolderPath(cwd)
-  );
   const title = atRoot ? strings.allFiles : parts[parts.length - 1];
   const [sortAnchor, setSortAnchor] = useState<null | HTMLElement>(null);
   const [uploadAnchor, setUploadAnchor] = useState<null | HTMLElement>(null);
@@ -286,24 +279,6 @@ function PathBar({
             >
               {title}
             </Typography>
-            <Tooltip
-              title={pinned ? strings.removeShortcut : strings.addShortcut}
-            >
-              <IconButton
-                size="small"
-                aria-label={
-                  pinned ? strings.removeShortcut : strings.addShortcut
-                }
-                onClick={() => shortcuts.toggle(cwd, title)}
-                color={pinned ? "primary" : "default"}
-              >
-                {pinned ? (
-                  <PushPin fontSize="small" />
-                ) : (
-                  <PushPinOutlined fontSize="small" />
-                )}
-              </IconButton>
-            </Tooltip>
           </Box>
           <Typography
             color="text.secondary"

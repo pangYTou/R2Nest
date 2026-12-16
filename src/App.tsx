@@ -11,12 +11,6 @@ import {
 } from "@mui/material";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import WorkspaceNavigation from "./WorkspaceNavigation";
-import {
-  FolderShortcutsProvider,
-  FolderShortcut,
-  useFolderShortcuts,
-} from "./app/shortcuts";
-import { fetchPath } from "./app/transfer";
 import Header from "./Header";
 import LoginDialog from "./LoginDialog";
 import Main from "./Main";
@@ -100,7 +94,6 @@ function AppContent({
   useEffect(() => {
     if (desktopNavigation) setNavOpen(false);
   }, [desktopNavigation]);
-  const { remove: removeShortcut } = useFolderShortcuts();
   const [search, setSearch] = useState("");
   const [showTransfers, setShowTransfers] = useState(false);
   const [contentScrolled, setContentScrolled] = useState(false);
@@ -180,26 +173,8 @@ function AppContent({
     setSearch("");
     setNavOpen(false);
   };
-  const openShortcut = async (item: FolderShortcut) => {
-    setNavOpen(false);
-    try {
-      await fetchPath(item.path);
-      goTo({ kind: "folder", path: item.path });
-    } catch {
-      onNotify(strings.shortcutUnavailable, "error", {
-        action: {
-          label: strings.removeShortcut,
-          onClick: () => removeShortcut(item.path),
-        },
-      });
-    }
-  };
   const navigation = (
-    <WorkspaceNavigation
-      route={route}
-      navigate={goTo}
-      onOpenShortcut={openShortcut}
-    />
+    <WorkspaceNavigation route={route} navigate={goTo} />
   );
 
   useEffect(() => {
@@ -384,9 +359,7 @@ function App(props: AppProps) {
       <FeaturesProvider>
         <TransferQueueProvider>
           <ClipboardProvider>
-            <FolderShortcutsProvider>
-              <ThemedApp {...props} />
-            </FolderShortcutsProvider>
+            <ThemedApp {...props} />
           </ClipboardProvider>
         </TransferQueueProvider>
       </FeaturesProvider>
