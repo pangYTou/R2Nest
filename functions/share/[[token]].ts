@@ -5,10 +5,80 @@ interface ShareEnv {
 import { buildZipStream } from "../api/_zip";
 import { contentDisposition } from "../api/_disposition";
 import { isCollectionObject, isInternalKey, sha256Hex, timingSafeEqual } from "../api/_api";
-import { withUtf8Charset } from "../_contentType";
+import { applyStoredContentHardening, withUtf8Charset } from "../_contentType";
 
 const SHARES_PREFIX = "_$flaredrive$/shares/";
 const SHARE_COOKIE = "fd_share_code";
+
+// 提取码尝试限流。按“客户端 IP + 分享 token”计数，错误达到阈值后在窗口内返回
+// 429。Pages Functions 没有持久存储/KV 绑定，这是 isolate 内的基线防护；HTTP
+// 层仍建议在 Cloudflare 侧再配一条对 /share/* 的 Rate Limiting 规则。
+const CODE_ATTEMPT_LIMIT = 10;
+const CODE_ATTEMPT_WINDOW_MS = 10 * 60 * 1000;
+type CodeAttempt = { failures: number; resetAt: number };
+const codeAttempts = new Map<string, CodeAttempt>();
+
+function codeAttemptKey(request: Request, token: string) {
+  const ip = request.headers.get("CF-Connecting-IP")?.trim() || "unknown";
+  return `${ip}:${token}`;
+}
+
+function tooManyCodeAttempts(entry: CodeAttempt): Response {
+  const retryAfter = Math.max(
+    1,
+    Math.ceil((entry.resetAt - Date.now()) / 1000)
+  );
+  return new Response("Too many extract code attempts", {
+    status: 429,
+    headers: {
+      "Content-Type": "text/plain; charset=utf-8",
+      "Cache-Control": "no-store",
+      "Retry-After": String(retryAfter),
+    },
+  });
+}
+
+function pruneCodeAttempts(now: number) {
+  if (codeAttempts.size < 1024) return;
+  for (const [key, entry] of codeAttempts) {
+    if (entry.resetAt <= now) codeAttempts.delete(key);
+  }
+}
+
+function codeRateLimitResponse(
+  request: Request,
+  token: string
+): Response | null {
+  const key = codeAttemptKey(request, token);
+  const entry = codeAttempts.get(key);
+  if (!entry) return null;
+  if (entry.resetAt <= Date.now()) {
+    codeAttempts.delete(key);
+    return null;
+  }
+  return entry.failures >= CODE_ATTEMPT_LIMIT
+    ? tooManyCodeAttempts(entry)
+    : null;
+}
+
+function recordCodeFailure(request: Request, token: string): Response | null {
+  const now = Date.now();
+  pruneCodeAttempts(now);
+  const key = codeAttemptKey(request, token);
+  let entry = codeAttempts.get(key);
+  if (!entry || entry.resetAt <= now) {
+    entry = { failures: 0, resetAt: now + CODE_ATTEMPT_WINDOW_MS };
+  }
+  entry.failures += 1;
+  codeAttempts.set(key, entry);
+  return entry.failures >= CODE_ATTEMPT_LIMIT
+    ? tooManyCodeAttempts(entry)
+    : null;
+}
+
+function clearCodeFailures(request: Request, token: string) {
+  codeAttempts.delete(codeAttemptKey(request, token));
+}
 
 type Lang = "zh" | "en";
 
@@ -23,12 +93,8 @@ function inlineContentType(contentType: string) {
 }
 
 // 分享内容来自用户上传、Content-Type 由上传方控制（可含 text/html、image/svg+xml）。
-// CSP sandbox 使响应文档运行在 opaque origin 且默认禁脚本，杜绝同源 XSS 读取站内凭据；
-// nosniff 防止浏览器嗅探改判类型。图片/音视频/PDF/纯文本预览不受影响。
-function applyShareHardening(headers: Headers) {
-  headers.set("Content-Security-Policy", "sandbox");
-  headers.set("X-Content-Type-Options", "nosniff");
-}
+// 与 WebDAV 内联响应使用同一套加固：nosniff + 对非媒体类型加 CSP sandbox。
+// 图片/音视频/PDF 等安全媒体不加 sandbox，否则 Chrome 会拒绝在其中渲染 PDF。
 
 function escapeHtml(value: string): string {
   return value
@@ -468,19 +534,28 @@ function getCookieValue(cookieHeader: string | null, name: string): string {
 
 // 提取码门禁：兼容 ?code= 查询参数（旧链接/直链），也接受表单 POST 成功后
 // 种下的 path 级 cookie（cookie 里存的是码的 SHA-256，不回存明文）。
-async function gateExtractCode(request: Request, metadata: ShareMeta, action: string) {
+async function gateExtractCode(request: Request, metadata: ShareMeta, action: string, token: string) {
   const required = String(metadata.extractCode || "").trim();
   if (!required) return null;
   const provided = new URL(request.url).searchParams.get("code") || "";
-  if (provided === required) return null;
   const cookieHash = getCookieValue(request.headers.get("Cookie"), SHARE_COOKIE);
-  if (cookieHash && timingSafeEqual(cookieHash, await sha256Hex(required))) return null;
   const lang = acceptLanguage(request);
-  return extractForm(
-    provided || cookieHash ? PAGE_TEXT[lang].incorrectCode : undefined,
-    action,
-    lang
-  );
+  if (!provided && !cookieHash) {
+    return extractForm(undefined, action, lang);
+  }
+  const limited = codeRateLimitResponse(request, token);
+  if (limited) return limited;
+  const providedOk = Boolean(provided) && timingSafeEqual(provided, required);
+  const cookieOk =
+    Boolean(cookieHash) &&
+    timingSafeEqual(cookieHash, await sha256Hex(required));
+  if (providedOk || cookieOk) {
+    clearCodeFailures(request, token);
+    return null;
+  }
+  const failed = recordCodeFailure(request, token);
+  if (failed) return failed;
+  return extractForm(PAGE_TEXT[lang].incorrectCode, action, lang);
 }
 
 async function loadFormCode(request: Request): Promise<string> {
@@ -520,9 +595,14 @@ export const onRequestPost: PagesFunction<ShareEnv> = async (context) => {
 
   const provided = await loadFormCode(request);
   if (!provided) return extractForm(undefined, target, acceptLanguage(request));
+  const limited = codeRateLimitResponse(request, token);
+  if (limited) return limited;
   if (!timingSafeEqual(provided, required)) {
+    const failed = recordCodeFailure(request, token);
+    if (failed) return failed;
     return extractForm(PAGE_TEXT[acceptLanguage(request)].incorrectCode, target, acceptLanguage(request));
   }
+  clearCodeFailures(request, token);
 
   // 校验通过：种下 Path 限定到本分享的 HttpOnly 会话 cookie（存码的哈希），
   // 303 回不带 code 的干净链接。后续 GET/HEAD（含视频拖动的 Range 请求）
@@ -554,7 +634,7 @@ export const onRequestGet: PagesFunction<ShareEnv> = async (context) => {
     return new Response("分享链接已过期", { status: 410 });
   }
 
-  const gated = await gateExtractCode(request, metadata, actionHref(request, token, {}));
+  const gated = await gateExtractCode(request, metadata, actionHref(request, token, {}), token);
   if (gated) return gated;
 
   const folderShare = metadata.isDir;
@@ -588,7 +668,7 @@ export const onRequestGet: PagesFunction<ShareEnv> = async (context) => {
     const headers = new Headers();
     headers.set("Content-Type", "application/zip");
     headers.set("Cache-Control", "no-store");
-    applyShareHardening(headers);
+    applyStoredContentHardening(headers, "application/zip");
     headers.set("Content-Disposition", contentDisposition(`${name}.zip`, "attachment", "download.zip"));
     return new Response(stream, { headers });
   }
@@ -640,12 +720,12 @@ export const onRequestGet: PagesFunction<ShareEnv> = async (context) => {
   const headers = new Headers();
   object.writeHttpMetadata(headers);
   headers.set("Cache-Control", "no-store");
-  applyShareHardening(headers);
 
   const contentType = withUtf8Charset(
     object.httpMetadata?.contentType || "application/octet-stream"
   );
   headers.set("Content-Type", contentType);
+  applyStoredContentHardening(headers, contentType);
   // ?download=1 固定 attachment 直链下载；?raw=1 内联给落地页预览，
   // 非预览安全类型回退 attachment（octet-stream 等浏览器也不会内联渲染）
   const disposition =
@@ -685,8 +765,12 @@ export const onRequestHead: PagesFunction<ShareEnv> = async (context) => {
   ) {
     return new Response(null, { status: 410 });
   }
-  if (await gateExtractCode(request, metadata, target)) {
-    return new Response(null, { status: 403 });
+  const gated = await gateExtractCode(request, metadata, target, token);
+  if (gated) {
+    return new Response(null, {
+      // HEAD 不返回落地页/表单正文；未通过门禁的历史语义是 403，但限流要保留 429。
+      status: gated.status === 429 ? 429 : 403,
+    });
   }
 
   const invalidPath = await selectSharePath(env.BUCKET, request, metadata);
@@ -723,11 +807,11 @@ export const onRequestHead: PagesFunction<ShareEnv> = async (context) => {
 
   const headers = new Headers();
   object.writeHttpMetadata(headers);
-  headers.set(
-    "Content-Type",
-    withUtf8Charset(object.httpMetadata?.contentType || "application/octet-stream")
+  const contentType = withUtf8Charset(
+    object.httpMetadata?.contentType || "application/octet-stream"
   );
+  headers.set("Content-Type", contentType);
   headers.set("Cache-Control", "no-store");
-  applyShareHardening(headers);
+  applyStoredContentHardening(headers, contentType);
   return new Response(null, { headers });
 };

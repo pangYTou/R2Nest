@@ -180,6 +180,10 @@ function ShareDialog({
       options.expiresInHours = Number(expiry);
     }
     const code = extractCode.trim();
+    if (code && code.length < 8) {
+      onNotify(translate("extractCodeTooShort"), "error");
+      return;
+    }
     if (code) options.extractCode = code;
     setLoading(true);
     try {

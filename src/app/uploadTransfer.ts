@@ -79,19 +79,29 @@ export async function generateThumbnail(file: File) {
       URL.revokeObjectURL(objectUrl);
     }
   } else if (file.type === "application/pdf") {
-    const pdfjsLib = await import(
-      // @ts-ignore
-      "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.min.mjs"
-    );
-    pdfjsLib.GlobalWorkerOptions.workerSrc =
-      "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.worker.min.mjs";
-    const pdf = await pdfjsLib.getDocument(URL.createObjectURL(file)).promise;
-    const page = await pdf.getPage(1);
-    const { width, height } = page.getViewport({ scale: 1 });
-    var scale = THUMBNAIL_SIZE / Math.max(width, height);
-    const viewport = page.getViewport({ scale });
-    const renderContext = { canvasContext: ctx, viewport };
-    await page.render(renderContext).promise;
+    // PDF.js 随应用打包，不再从第三方 CDN 加载；主站 CSP 因此可以保持
+    // script-src 'self'。getDocument 传入字节并关闭 eval，避免 CSP 需要
+    // 'unsafe-eval'。
+    const [pdfjsLib, workerModule] = await Promise.all([
+      import("pdfjs-dist"),
+      import("pdfjs-dist/build/pdf.worker.min.mjs?url"),
+    ]);
+    pdfjsLib.GlobalWorkerOptions.workerSrc = workerModule.default;
+    const data = new Uint8Array(await file.arrayBuffer());
+    const pdf = await pdfjsLib.getDocument({
+      data,
+      isEvalSupported: false,
+    }).promise;
+    try {
+      const page = await pdf.getPage(1);
+      const { width, height } = page.getViewport({ scale: 1 });
+      var scale = THUMBNAIL_SIZE / Math.max(width, height);
+      const viewport = page.getViewport({ scale });
+      const renderContext = { canvasContext: ctx, viewport };
+      await page.render(renderContext).promise;
+    } finally {
+      await pdf.destroy();
+    }
   }
 
   const thumbnailBlob = await new Promise<Blob>((resolve) =>
@@ -169,10 +179,14 @@ export async function ensureDirectory(remoteKey: string) {
   if (!normalized) return;
   const segments = normalized.split("/").filter(Boolean);
   let current = "";
-  for (const segment of segments) {
+  const lastIndex = segments.length - 1;
+  for (let index = 0; index < segments.length; index++) {
+    const segment = segments[index];
     current = current ? `${current}/${segment}` : segment;
-    // 目录任务的目标目录本身可能在上一次上传后被删除，不能复用父级缓存。
-    // MKCOL 对已存在目录返回 405，重复发送是幂等的。
+    // 显式目录任务的“目标目录”始终 MKCOL：文件上传只会把它作为父级路径
+    // 写进缓存，而目标目录本身可能已被删除，不能据此跳过。更上层祖先目录
+    // 在批内已确认存在时可以复用，避免每个空目录任务重复发送 MKCOL。
+    if (index < lastIndex && ensuredDirs.has(current)) continue;
     const response = await authFetch(
       `${WEBDAV_ENDPOINT}${encodeKey(current)}`,
       { method: "MKCOL" }

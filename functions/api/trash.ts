@@ -1,4 +1,5 @@
 import { storageContext } from "../_storage";
+import { removeSharesForDeletedKeys } from "../_shareLifecycle";
 import {
   ensureFolderMarkers,
   isInternalKey,
@@ -193,6 +194,9 @@ export async function softDeleteKeys(bucket: R2Bucket, keys: string[]) {
     // 虚拟目录：对象本体不存在，但有后代内容；两者皆无才是真不存在
     const virtualDir = head === null && descendants.length > 0;
     if (head === null && !virtualDir) continue;
+
+    // 撤销分享后再搬运文件；避免同名文件重新上传时旧分享链接仍然有效。
+    await removeSharesForDeletedKeys(bucket, [key]);
 
     const id = createTrashId();
     const root = `${TRASH_PREFIX}${id}`;

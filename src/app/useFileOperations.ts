@@ -69,6 +69,15 @@ export function useFileOperations(deps: FileOperationsDeps) {
     const runRename = async () => {
       await copyPaste(source, target, true);
     };
+    // 目录刷新失败由 loadListing 自身提示；这里绝不能让刷新异常反向掩盖
+    // 已经成功的重命名，或盖住 412 的“目标已存在”冲突信息。
+    const refreshListingSafely = async () => {
+      try {
+        await loadListing();
+      } catch {
+        // ignore: listing errors are surfaced by the listing loader itself
+      }
+    };
     try {
       await runRename();
       invalidateFolderCounts([
@@ -79,7 +88,7 @@ export function useFileOperations(deps: FileOperationsDeps) {
       ]);
       onNotify(translate("renameDone"), "success");
       setRenameTarget(null);
-      await loadListing();
+      await refreshListingSafely();
     } catch (error) {
       // 服务端因目标已存在返回 412：保留重命名对话框与输入，把冲突文案回传内联展示
       if (
@@ -87,7 +96,7 @@ export function useFileOperations(deps: FileOperationsDeps) {
         error !== null &&
         (error as { code?: unknown }).code === "NAME_EXISTS"
       ) {
-        await loadListing();
+        await refreshListingSafely();
         return errorMessage(error);
       }
       onNotify(errorMessage(error), "error", {
@@ -95,7 +104,7 @@ export function useFileOperations(deps: FileOperationsDeps) {
         action: { label: strings.retry, onClick: () => runRename().catch(() => {}) },
       });
       setRenameTarget(null);
-      await loadListing();
+      await refreshListingSafely();
     }
   };
 

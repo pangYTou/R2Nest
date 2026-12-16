@@ -81,37 +81,63 @@ export function useFolderCounts(options: {
           .filter((file) => file.isDir)
           .map((file) => file.key)
       )
-    ).slice(0, FOLDER_COUNT_FILL_MAX);
+    );
     if (!targets.length) return;
+
     const seq = ++requestSeqRef.current;
-    fetchFolderCounts(targets).then((counts) => {
-      const entries = Object.entries(counts);
-      if (!mountedRef.current || entries.length === 0) return;
-      setFolderCounts((prev) => {
-        let next = prev;
-        let changed = false;
-        for (const [key, count] of entries) {
-          if (typeof count !== "number" || !Number.isFinite(count)) continue;
-          // 已失效（或已经采用过更新请求）的 key，旧请求晚到时不覆盖。
-          const floor = Math.max(
-            allFloorSeqRef.current,
-            keyFloorSeqRef.current.get(key) ?? 0
-          );
-          if (seq <= floor) continue;
-          const applied = appliedSeqRef.current.get(key) ?? 0;
-          if (seq < applied) continue;
-          appliedSeqRef.current.set(key, seq);
-          if (next[key] !== count) {
-            if (!changed) {
-              next = { ...prev };
-              changed = true;
-            }
-            next[key] = count;
-          }
+    // 列表切换时不要作废已经发出的那一批结果（它仍然属于这些目录），
+    // 但当前批返回后不再继续为旧列表补后续批次。
+    let stopAfterBatch = false;
+
+    const run = async () => {
+      for (
+        let start = 0;
+        start < targets.length;
+        start += FOLDER_COUNT_FILL_MAX
+      ) {
+        if (stopAfterBatch) return;
+        const batch = targets.slice(start, start + FOLDER_COUNT_FILL_MAX);
+        let counts: Record<string, number>;
+        try {
+          counts = await fetchFolderCounts(batch);
+        } catch {
+          // 错误响应不阻塞其它批次；下次目录刷新会再校验。
+          continue;
         }
-        return changed ? next : prev;
-      });
-    });
+        const entries = Object.entries(counts);
+        if (entries.length > 0 && mountedRef.current) {
+          setFolderCounts((prev) => {
+            let next = prev;
+            let changed = false;
+            for (const [key, count] of entries) {
+              if (typeof count !== "number" || !Number.isFinite(count)) continue;
+              // 已失效（或已经采用过更新请求）的 key，旧请求晚到时不覆盖。
+              const floor = Math.max(
+                allFloorSeqRef.current,
+                keyFloorSeqRef.current.get(key) ?? 0
+              );
+              if (seq <= floor) continue;
+              const applied = appliedSeqRef.current.get(key) ?? 0;
+              if (seq < applied) continue;
+              appliedSeqRef.current.set(key, seq);
+              if (next[key] !== count) {
+                if (!changed) {
+                  next = { ...prev };
+                  changed = true;
+                }
+                next[key] = count;
+              }
+            }
+            return changed ? next : prev;
+          });
+        }
+        if (stopAfterBatch) return;
+      }
+    };
+    void run();
+    return () => {
+      stopAfterBatch = true;
+    };
   }, [active, visibleFiles, refreshNonce]);
 
   return { folderCounts, setFolderCounts };

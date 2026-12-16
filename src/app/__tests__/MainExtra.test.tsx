@@ -708,4 +708,65 @@ describe("Main 上传完成刷新列表", () => {
       expect(cached.docs).toBeUndefined();
     });
   });
+
+  test("有暂停任务时，其它上传完成仍刷新列表", async () => {
+    const active = {
+      id: "t1",
+      type: "upload",
+      status: "in-progress",
+      name: "x.txt",
+      basedir: "",
+      remoteKey: "x.txt",
+      loaded: 0,
+      total: 1,
+    } as TransferTask;
+    const paused = {
+      ...active,
+      id: "t2",
+      status: "paused",
+      remoteKey: "y.txt",
+    } as TransferTask;
+    mockQueueTasks = [active, paused];
+    const { props, rerender } = renderMain();
+    await waitFor(() => expect(mockFetchPath).toHaveBeenCalledTimes(1));
+    mockQueueTasks = [{ ...active, status: "completed" }, paused];
+    await act(async () => {
+      rerender(
+        <ClipboardProvider>
+          <Main {...props} />
+        </ClipboardProvider>
+      );
+    });
+    await waitFor(() =>
+      expect(mockFetchPath.mock.calls.length).toBeGreaterThanOrEqual(2)
+    );
+  });
+});
+
+describe("Main 多选状态清理", () => {
+  test("切换页面后清空选择", async () => {
+    const { props, rerender } = renderMain();
+    await waitFor(() => expect(screen.getByText("a.txt")).toBeInTheDocument());
+    fireEvent.click(
+      screen.getByLabelText(translate("selectFileLabel", { name: "a.txt" }))
+    );
+    await waitFor(() =>
+      expect(
+        screen.getByText(translate("itemsSuffix", { count: 1 }))
+      ).toBeInTheDocument()
+    );
+
+    await act(async () => {
+      rerender(
+        <ClipboardProvider>
+          <Main {...props} route={{ kind: "trash" }} />
+        </ClipboardProvider>
+      );
+    });
+    await waitFor(() =>
+      expect(
+        screen.getByText(translate("itemsSuffix", { count: 0 }))
+      ).toBeInTheDocument()
+    );
+  });
 });

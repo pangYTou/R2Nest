@@ -49,7 +49,8 @@ test("all child access is gated, supports range, and expires/revokes with the pa
   const range = await request(bucket, "?code=1234&path=sub/movie.mp4&raw=1", "GET", { Range: "bytes=2-5" });
   expect(range.status).toBe(206);
   expect(await range.text()).toBe("2345");
-  expect(range.headers.get("Content-Security-Policy")).toBe("sandbox");
+  expect(range.headers.get("Content-Security-Policy")).toBeNull();
+  expect(range.headers.get("X-Content-Type-Options")).toBe("nosniff");
   const head = await request(bucket, "?code=1234&path=sub/movie.mp4&raw=1", "HEAD");
   expect(head.headers.get("Content-Type")).toBe("video/mp4");
   expect((await request(bucket, "?code=1234&path=missing")).status).toBe(404);

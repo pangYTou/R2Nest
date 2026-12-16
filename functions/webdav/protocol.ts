@@ -2,6 +2,10 @@ import { storageContext } from "../_storage";
 // WebDAV 方法实现与请求分发；工具层在 davUtil/davXml/davLock，类型在 davTypes。
 import { utf8ToBase64 } from "../api/_api";
 import { applyStoredContentHardening, withUtf8Charset } from "../_contentType";
+import {
+  moveSharesForPath,
+  removeSharesForDeletedKeys,
+} from "../_shareLifecycle";
 import { acceptListingLang, renderListingPage, type ListingEntry } from "./listingPage";
 import {
   DAV_ENDPOINT,
@@ -441,6 +445,10 @@ async function handleDelete({
     return new Response("Not Found", { status: 404 });
   }
 
+  // 先撤销分享再删除对象；删除中途失败时宁可少一个分享，也不留下会在
+  // 同名文件重新上传后继续可用的旧链接。
+  await removeSharesForDeletedKeys(bucket, [path]);
+
   if (isDirectory) {
     await deleteAll(bucket, `${path}/`);
     if (resource !== null) {
@@ -756,6 +764,11 @@ async function removeSupersededDestination(
     (object) => !writtenKeys.has(object.key),
   );
   if (stale.length === 0) return;
+  // 被覆盖后删除的旧目标子项不应保留分享；否则同名文件以后出现时会复用旧链接。
+  await removeSharesForDeletedKeys(
+    bucket,
+    stale.map((object) => object.key),
+  );
   await deleteKeysInBatches(
     bucket,
     stale.map((object) => object.key),
@@ -1107,6 +1120,9 @@ async function handleMove({
   for (const item of sourceDeletions) {
     await releaseThumbnailRef(bucket, item.digest, item.key);
   }
+
+  // 源对象已完整移到目标后，再让分享记录跟着新 key 走。
+  await moveSharesForPath(bucket, path, destination);
 
   return destinationExists
     ? new Response(null, { status: 204 })

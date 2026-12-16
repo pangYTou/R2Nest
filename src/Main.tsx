@@ -192,7 +192,9 @@ function Main({
   const activeUploads = transferQueue.filter(
     (task) =>
       task.type === "upload" &&
-      ["pending", "in-progress", "paused"].includes(task.status)
+      // 暂停的任务不会继续推进；若把它算在这里，其它上传完成后
+      // activeUploads 永远回不到 0，目录列表和计数就不会刷新。
+      ["pending", "in-progress"].includes(task.status)
   ).length;
   const previousActive = useRef(0);
 
@@ -248,6 +250,22 @@ function Main({
       setFocusedKey(null);
     }
   }, [focusedKey, setFocusedKey, visibleFiles]);
+
+  // 换目录、换视图或搜索条件变化后立即清空多选，避免对一个已经不可见的
+  // 列表继续执行删除/移动等批量操作。登出则由下面的可见性裁剪和列表清空处理。
+  useEffect(() => {
+    setSelectedKeys([]);
+  }, [cwd, route.kind, debouncedSearch, searchScope, setSelectedKeys]);
+
+  // 列表刷新后只保留仍在可见列表中的选择（例如外部删除、登出清空列表）。
+  useEffect(() => {
+    setSelectedKeys((prev) => {
+      if (!prev.length) return prev;
+      const visible = new Set(visibleFiles.map((file) => file.key));
+      const next = prev.filter((key) => visible.has(key));
+      return next.length === prev.length ? prev : next;
+    });
+  }, [visibleFiles, setSelectedKeys]);
 
   const navigateFolder = useCallback(
     (path: string) => {

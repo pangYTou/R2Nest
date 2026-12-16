@@ -252,6 +252,17 @@ describe("transfer / ensureDirectory", () => {
       "/webdav/explicit-dir-cache",
     ]);
   });
+
+  test("目录任务的祖先复用批内缓存，目标目录仍 MKCOL", async () => {
+    mockAuthFetch.mockOk({}, 201);
+    await ensureParentDirs("dir-ancestor-cache/a.txt");
+    mockAuthFetch.mockClear();
+
+    await ensureDirectory("dir-ancestor-cache/child");
+    expect(mockAuthFetch.mock.calls.map(([url]) => url)).toEqual([
+      "/webdav/dir-ancestor-cache/child",
+    ]);
+  });
 });
 
 describe("transfer / collectFilesFromDataTransfer", () => {

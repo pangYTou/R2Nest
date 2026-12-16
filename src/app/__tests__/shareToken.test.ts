@@ -145,7 +145,7 @@ describe("shares API (POST/GET/DELETE /api/shares)", () => {
     expect(meta).toMatchObject({ key: "docs/report.txt", isDir: false });
   });
 
-  test("expiresInHours sets expiresAt; extract code echoed when >= 4 chars", async () => {
+  test("expiresInHours sets expiresAt; extract code echoed when >= 8 chars", async () => {
     const bucket = new InMemoryBucket();
     bucket.seed([{ key: "a.txt", body: "A" }]);
     const before = Date.now();
@@ -154,7 +154,7 @@ describe("shares API (POST/GET/DELETE /api/shares)", () => {
         jsonRequest("/api/shares", "POST", {
           key: "a.txt",
           expiresInHours: 24,
-          extractCode: "abcd",
+          extractCode: "abcdefgh",
         }),
         sharesEnv(bucket)
       )
@@ -163,15 +163,15 @@ describe("shares API (POST/GET/DELETE /api/shares)", () => {
     const ts = Date.parse(body.expiresAt);
     expect(ts).toBeGreaterThan(before + 23 * 60 * 60 * 1000);
     expect(body.hasExtractCode).toBe(true);
-    expect(body.extractCode).toBe("abcd");
+    expect(body.extractCode).toBe("abcdefgh");
   });
 
-  test("extract code shorter than 4 chars is rejected", async () => {
+  test("extract code shorter than 8 chars is rejected", async () => {
     const bucket = new InMemoryBucket();
     bucket.seed([{ key: "a.txt", body: "A" }]);
     const response = await sharesCreate(
       makeContext(
-        jsonRequest("/api/shares", "POST", { key: "a.txt", extractCode: "abc" }),
+        jsonRequest("/api/shares", "POST", { key: "a.txt", extractCode: "abcdefg" }),
         sharesEnv(bucket)
       )
     );
@@ -448,6 +448,25 @@ describe("share raw / download responses", () => {
     expect(binary.headers.get("Content-Disposition")).toContain("attachment");
   });
 
+  test("?raw=1 PDF remains inline without CSP sandbox", async () => {
+    const bucket = new InMemoryBucket();
+    bucket.seed([
+      { key: "manual.pdf", body: "%PDF-1.4", contentType: "application/pdf" },
+    ]);
+    seedShare(bucket, "pdf1", {
+      key: "manual.pdf",
+      name: "manual.pdf",
+      isDir: false,
+      expiresAt: null,
+      createdAt: null,
+    });
+    const response = await callShareGet(bucket, "pdf1", "?raw=1");
+    expect(response.status).toBe(200);
+    expect(response.headers.get("Content-Disposition")).toContain("inline");
+    expect(response.headers.get("Content-Security-Policy")).toBeNull();
+    expect(response.headers.get("X-Content-Type-Options")).toBe("nosniff");
+  });
+
   test("?raw=1 supports Range with 206 + Content-Range", async () => {
     const bucket = new InMemoryBucket();
     seedFileShare(bucket);
@@ -600,6 +619,18 @@ describe("share extract code gate", () => {
     expect(landing.status).toBe(200);
     expect(landing.headers.get("Content-Type")).toContain("text/html");
     expect(await landing.text()).toBe("");
+  });
+
+  test("wrong extract codes are rate limited even for the correct code", async () => {
+    const bucket = new InMemoryBucket();
+    seedGatedShare(bucket, "limited", "abcdefgh");
+    for (let attempt = 1; attempt <= 10; attempt++) {
+      const response = await callShareGet(bucket, "limited", "?code=zzzzzzzz");
+      expect(response.status).toBe(attempt === 10 ? 429 : 403);
+    }
+    const blocked = await callShareGet(bucket, "limited", "?code=abcdefgh");
+    expect(blocked.status).toBe(429);
+    expect(blocked.headers.get("Retry-After")).toBeTruthy();
   });
 });
 

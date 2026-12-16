@@ -131,15 +131,29 @@ describe("ShareDialog", () => {
     await screen.findByText(share.url);
     selectExpiry(strings.apiExpiry1d);
     fireEvent.change(screen.getByLabelText(strings.extractCodeOptional), {
-      target: { value: "abcd" },
+      target: { value: "abcdefgh" },
     });
     fireEvent.click(screen.getByText(strings.createShareLink));
     await waitFor(() =>
       expect(mockCreateShare).toHaveBeenCalledWith("a.txt", {
         expiresInHours: 24,
-        extractCode: "abcd",
+        extractCode: "abcdefgh",
       })
     );
+  });
+
+  test("提取码不足 8 位时不创建分享并提示", async () => {
+    const onNotify = vi.fn();
+    render(<ShareDialog open file={file} onClose={vi.fn()} onNotify={onNotify} />);
+    await screen.findByText(share.url);
+    fireEvent.change(screen.getByLabelText(strings.extractCodeOptional), {
+      target: { value: "abcd" },
+    });
+    fireEvent.click(screen.getByText(strings.createShareLink));
+    await waitFor(() =>
+      expect(onNotify).toHaveBeenCalledWith(strings.extractCodeTooShort, "error")
+    );
+    expect(mockCreateShare).not.toHaveBeenCalled();
   });
 
   test("自定义默认 0 日 0 时 1 分，并按该时长传 expiresAt", async () => {

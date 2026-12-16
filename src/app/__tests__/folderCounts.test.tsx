@@ -208,4 +208,24 @@ describe("useFolderCounts", () => {
     rerender({ active: false, visibleFiles: [folder("test")] });
     expect(mockCounts).not.toHaveBeenCalled();
   });
+
+  test("超过首批上限的文件夹会继续分批补齐计数", async () => {
+    const files = Array.from({ length: 60 }, (_, index) =>
+      folder(`folder-${index}`)
+    );
+    mockCounts.mockImplementation(async (keys: string[]) =>
+      Object.fromEntries(keys.map((key) => [key, 1]))
+    );
+
+    const { result } = renderHook(() =>
+      useFolderCounts({ active: true, visibleFiles: files })
+    );
+
+    await waitFor(() => expect(mockCounts).toHaveBeenCalledTimes(2));
+    expect(mockCounts.mock.calls[0][0]).toHaveLength(50);
+    expect(mockCounts.mock.calls[1][0]).toHaveLength(10);
+    await waitFor(() =>
+      expect(result.current.folderCounts["folder-59"]).toBe(1)
+    );
+  });
 });

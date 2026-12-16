@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Box, Typography } from "@mui/material";
-import { authFetch } from "./app/auth";
+import { authFetch, getCredentials, subscribeAuth } from "./app/auth";
 import { translate, strings } from "./app/strings";
 import { subscribeStorageUsageChanged } from "./app/storageEvents";
 import { useTransferQueue } from "./app/transferQueue";
@@ -17,7 +17,8 @@ export default function SidebarStorage() {
   const [status, setStatus] = useState<StorageStatus | null>(null);
   const queue = useTransferQueue();
   const active = queue.filter((task) =>
-    ["pending", "in-progress", "paused"].includes(task.status)
+    // 与 Main 一致：暂停的任务不应阻止后续上传完成时刷新容量。
+    ["pending", "in-progress"].includes(task.status)
   ).length;
   const previousActive = useRef(active);
   const mountedRef = useRef(true);
@@ -39,12 +40,25 @@ export default function SidebarStorage() {
   useEffect(() => {
     mountedRef.current = true;
     void load();
+    // 无凭据时首次挂载会得到 401；登录/重新登录后（setCredentials 发出事件）
+    // 必须再拉一次，否则侧栏容量在首次会话里一直是空的。clearCredentials 不触发
+    // 重拉，避免 401 -> clearCredentials -> 再次请求 的循环。
+    const unsubscribeAuth = subscribeAuth(() => {
+      if (getCredentials()) {
+        void load();
+      } else {
+        // 作废注销前在途的请求，避免旧用量晚到后重新显示。
+        loadSeqRef.current += 1;
+        setStatus(null);
+      }
+    });
     // 删除 / 恢复 / 彻底删除等操作完成后刷新，不必等上传队列或整页重载。
     const unsubscribe = subscribeStorageUsageChanged(() => {
       void load();
     });
     return () => {
       mountedRef.current = false;
+      unsubscribeAuth();
       unsubscribe();
     };
   }, [load]);
