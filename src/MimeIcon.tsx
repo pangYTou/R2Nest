@@ -1,8 +1,10 @@
+import { mdiFileExcel, mdiFilePowerpoint } from "@mdi/js";
 import ArticleIcon from "@mui/icons-material/Article";
+import DescriptionIcon from "@mui/icons-material/Description";
 import FontDownloadIcon from "@mui/icons-material/FontDownload";
 import MenuBookIcon from "@mui/icons-material/MenuBook";
+import MusicNoteIcon from "@mui/icons-material/MusicNote";
 import SlideshowIcon from "@mui/icons-material/Slideshow";
-import AudioFileIcon from "@mui/icons-material/AudioFile";
 import CssIcon from "@mui/icons-material/Css";
 import DataObjectIcon from "@mui/icons-material/DataObject";
 import FolderIcon from "@mui/icons-material/Folder";
@@ -15,9 +17,9 @@ import JavascriptIcon from "@mui/icons-material/Javascript";
 import PdfIcon from "@mui/icons-material/PictureAsPdf";
 import TableChartIcon from "@mui/icons-material/TableChart";
 import TerminalIcon from "@mui/icons-material/Terminal";
-import VideoFileIcon from "@mui/icons-material/VideoFile";
 
 import { useTheme } from "@mui/material/styles";
+import SvgIcon from "@mui/material/SvgIcon";
 
 import { fileIconKind } from "./app/preview";
 
@@ -26,6 +28,8 @@ const KIND_COLOR: Record<string, string> = {
   video: "#6366F1",
   audio: "#8B5CF6",
   pdf: "#EF4444",
+  word: "#2563EB",
+  spreadsheet: "#059669",
   zip: "#64748B",
   json: "#0284C7",
   html: "#0D9488",
@@ -47,6 +51,8 @@ const KIND_COLOR_DARK: Record<string, string> = {
   video: "#818CF8",
   audio: "#A78BFA",
   pdf: "#F87171",
+  word: "#60A5FA",
+  spreadsheet: "#34D399",
   zip: "#94A3B8",
   json: "#38BDF8",
   html: "#2DD4BF",
@@ -82,9 +88,22 @@ function MimeIcon({
   const sx = { color };
   if (kind === "folder") return <FolderIcon fontSize={fontSize} sx={sx} />;
   if (kind === "image") return <ImageIcon fontSize={fontSize} sx={sx} />;
-  if (kind === "audio") return <AudioFileIcon fontSize={fontSize} sx={sx} />;
-  if (kind === "video") return <VideoFileIcon fontSize={fontSize} sx={sx} />;
+  if (kind === "audio") return <MusicNoteIcon fontSize={fontSize} sx={sx} />;
+  // 视频沿用原先 PPT 的播放画框图标；演示文稿改用带 P 的文件图标，避免两类混淆。
+  if (kind === "video") return <SlideshowIcon fontSize={fontSize} sx={sx} />;
   if (kind === "pdf") return <PdfIcon fontSize={fontSize} sx={sx} />;
+  if (kind === "word") return <DescriptionIcon fontSize={fontSize} sx={sx} />;
+  if (kind === "spreadsheet")
+    return (
+      <SvgIcon
+        data-testid="FileExcelIcon"
+        fontSize={fontSize}
+        sx={sx}
+        viewBox="0 0 24 24"
+      >
+        <path d={mdiFileExcel} />
+      </SvgIcon>
+    );
   if (kind === "zip") return <FolderZipOutlinedIcon fontSize={fontSize} sx={sx} />;
   if (kind === "json") return <DataObjectIcon fontSize={fontSize} sx={sx} />;
   if (kind === "html") return <HtmlIcon fontSize={fontSize} sx={sx} />;
@@ -93,7 +112,17 @@ function MimeIcon({
   if (kind === "csv") return <TableChartIcon fontSize={fontSize} sx={sx} />;
   if (kind === "shell") return <TerminalIcon fontSize={fontSize} sx={sx} />;
   if (kind === "text") return <ArticleIcon fontSize={fontSize} sx={sx} />;
-  if (kind === "slides") return <SlideshowIcon fontSize={fontSize} sx={sx} />;
+  if (kind === "slides")
+    return (
+      <SvgIcon
+        data-testid="FilePowerPointIcon"
+        fontSize={fontSize}
+        sx={sx}
+        viewBox="0 0 24 24"
+      >
+        <path d={mdiFilePowerpoint} />
+      </SvgIcon>
+    );
   if (kind === "ebook") return <MenuBookIcon fontSize={fontSize} sx={sx} />;
   if (kind === "font") return <FontDownloadIcon fontSize={fontSize} sx={sx} />;
   if (kind === "code")

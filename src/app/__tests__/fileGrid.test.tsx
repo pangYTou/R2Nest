@@ -164,4 +164,20 @@ describe("FileGrid thumbnails (#149)", () => {
     // 大图、svg、文本 + 列表里的其它图标
     expect(screen.getAllByTestId("mime-icon").length).toBeGreaterThanOrEqual(3);
   });
+
+  test.each(["grid", "list"] as const)("%s: 视频不显示缩略图，固定显示类型图标", (view) => {
+    renderList({
+      view,
+      files: [
+        image({
+          key: "v.mp4",
+          name: "v.mp4",
+          contentType: "video/mp4",
+          thumbnail: "digest",
+        }),
+      ],
+    });
+    expect(screen.queryByTestId("auth-thumb")).not.toBeInTheDocument();
+    expect(screen.getByTestId("mime-icon")).toBeInTheDocument();
+  });
 });

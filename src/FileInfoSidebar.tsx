@@ -56,6 +56,8 @@ const KIND_LABEL_KEY: Record<FileIconKind, string> = {
   video: "kindVideo",
   audio: "kindAudio",
   pdf: "kindPdf",
+  word: "kindWord",
+  spreadsheet: "kindSpreadsheet",
   zip: "kindZip",
   json: "kindJson",
   html: "kindHtml",

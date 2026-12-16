@@ -171,6 +171,8 @@ const entries: Record<string, DictionaryEntry> = {
   kindVideo: { zh: "视频" },
   kindAudio: { zh: "音频" },
   kindPdf: { zh: "PDF 文档" },
+  kindWord: { zh: "文字文档" },
+  kindSpreadsheet: { zh: "电子表格" },
   kindZip: { zh: "压缩包" },
   kindJson: { zh: "JSON 文件" },
   kindHtml: { zh: "网页" },

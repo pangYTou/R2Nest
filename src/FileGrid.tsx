@@ -19,6 +19,7 @@ import DeleteIcon from "@mui/icons-material/Delete";
 import AuthThumbnail, { LazyThumbnail } from "./AuthThumbnail";
 import MimeIcon from "./MimeIcon";
 import { ViewMode } from "./app/prefs";
+import { fileIconKind } from "./app/preview";
 import { MOTION, Z_INDEX, warmShadow } from "./app/theme";
 import { strings, translate } from "./app/strings";
 import { canLazyThumbnail } from "./app/lazyThumbnail";
@@ -730,7 +731,14 @@ function FileGrid({
 }
 
 function thumbnail(file: FileItem, size: number) {
-  if (file.thumbnail) {
+  const kind = fileIconKind({
+    name: file.name,
+    contentType: file.contentType,
+    isDir: file.isDir,
+  });
+  // 视频统一按类型显示播放图标，不使用缩略图覆盖：部分视频的首帧为空/透明，
+  // 会露出透明棋盘格，导致类型图标被遮住。
+  if (kind !== "video" && file.thumbnail) {
     return (
       <AuthThumbnail
         digest={file.thumbnail}

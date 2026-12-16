@@ -19,6 +19,8 @@ describe("MimeIcon", () => {
       { contentType: "video/mp4", name: "a.mp4" },
       { contentType: "audio/mpeg", name: "a.mp3" },
       { contentType: "application/pdf", name: "a.pdf" },
+      { contentType: "", name: "a.docx" },
+      { contentType: "", name: "a.xlsx" },
       { contentType: "", name: "a.pptx" },
       { contentType: "", name: "a.epub" },
       { contentType: "", name: "a.woff2" },
@@ -36,6 +38,24 @@ describe("MimeIcon", () => {
     for (const c of cases) {
       const { container, unmount } = renderIcon(c);
       expect(container.querySelector("svg")).not.toBeNull();
+      unmount();
+    }
+  });
+
+  test("Word / Excel / PPT / 音频使用类型图标，视频复用幻灯片画框图标", () => {
+    const expected: Array<{ name: string; testId: string }> = [
+      { name: "a.docx", testId: "DescriptionIcon" },
+      { name: "a.xlsx", testId: "FileExcelIcon" },
+      { name: "a.pptx", testId: "FilePowerPointIcon" },
+      { name: "a.mp4", testId: "SlideshowIcon" },
+      { name: "a.mp3", testId: "MusicNoteIcon" },
+    ];
+    for (const { name, testId } of expected) {
+      const { container, unmount } = renderIcon({
+        contentType: "application/octet-stream",
+        name,
+      });
+      expect(container.querySelector(`[data-testid="${testId}"]`)).not.toBeNull();
       unmount();
     }
   });

@@ -84,6 +84,8 @@ describe("preview / fileIconKind", () => {
     expect(fileIconKind({ name: "a.mp4", contentType: "video/mp4" })).toBe("video");
     expect(fileIconKind({ name: "a.mp3", contentType: "audio/mpeg" })).toBe("audio");
     expect(fileIconKind({ name: "a.pdf", contentType: "application/pdf" })).toBe("pdf");
+    expect(fileIconKind({ name: "a.docx" })).toBe("word");
+    expect(fileIconKind({ name: "a.xlsx" })).toBe("spreadsheet");
     expect(fileIconKind({ name: "a.pptx" })).toBe("slides");
     expect(fileIconKind({ name: "a.epub" })).toBe("ebook");
     expect(fileIconKind({ name: "a.woff2" })).toBe("font");
@@ -97,6 +99,21 @@ describe("preview / fileIconKind", () => {
     expect(fileIconKind({ name: "a.txt" })).toBe("text");
     expect(fileIconKind({ name: "a.py" })).toBe("code");
     expect(fileIconKind({ name: "a.bin" })).toBe("other");
+  });
+
+  test("content-type 缺失时按扩展名识别 Office 与媒体文件", () => {
+    expect(fileIconKind({ name: "报告.docx", contentType: "application/octet-stream" })).toBe("word");
+    expect(fileIconKind({ name: "报表.xlsx" })).toBe("spreadsheet");
+    expect(fileIconKind({ name: "演示.pptx" })).toBe("slides");
+    expect(fileIconKind({ name: "视频.mp4" })).toBe("video");
+    expect(fileIconKind({ name: "照片.jpeg" })).toBe("image");
+    expect(fileIconKind({ name: "压缩包.zip" })).toBe("zip");
+  });
+
+  test("没有扩展名时仍能按 Office MIME 识别", () => {
+    expect(fileIconKind({ name: "文档", contentType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" })).toBe("word");
+    expect(fileIconKind({ name: "表格", contentType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" })).toBe("spreadsheet");
+    expect(fileIconKind({ name: "幻灯片", contentType: "application/vnd.openxmlformats-officedocument.presentationml.presentation" })).toBe("slides");
   });
 });
 
