@@ -203,6 +203,16 @@ WebDAV 是 R2Nest 的一个核心功能，默认开启，支持 WebDAV Class 1/2
 
 不需要自备服务器、数据库或 Docker 环境。
 
+## 反馈与贡献
+
+欢迎所有使用者反馈问题、提出建议和参与改进：
+
+- 欢迎到 GitHub 的 [Issues](https://github.com/pangYTou/R2Storage/issues) 提交遇到的问题或有关建议。
+- 欢迎提交 [Pull Request](https://github.com/pangYTou/R2Storage/pulls)，修复 Bug、优化体验、补充文档。
+- 觉得有帮助欢迎给项目点个 [Star](https://github.com/pangYTou/R2Storage) 支持一下。
+
+感谢每一位使用者和贡献者。
+
 ## 致谢
 
 R2Nest 的代码基础来 [fanchenggang/Davflare](https://github.com/fanchenggang/Davflare)。在它的代码基础上进行了精简和改造。
