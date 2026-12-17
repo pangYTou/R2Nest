@@ -18,31 +18,12 @@ import DeleteIcon from "@mui/icons-material/Delete";
 import LinkOffIcon from "@mui/icons-material/LinkOff";
 
 import EmptyState from "./EmptyState";
+import ExtractCodeChip from "./ExtractCodeChip";
 import ShareQrButton from "./ShareQrButton";
 import { formatShareClipboard, listShares, revokeShare, shareExpiryView } from "./app/share";
 import { NotifyFn } from "./app/notify";
 import { ShareInfo } from "./app/types";
 import { errorMessage, formatDateTime, formatRelativeDateTime } from "./app/utils";
-
-function ShareExtractCodeChip({ code }: { code: string }) {
-  const [visible, setVisible] = useState(false);
-  return (
-    <Tooltip
-      title={visible ? translate("hideExtractCode") : translate("showExtractCode")}
-      enterDelay={400}
-    >
-      <Chip
-        size="small"
-        variant="outlined"
-        onClick={() => setVisible((value) => !value)}
-        label={translate("extractCodeLabel", {
-          code: visible ? code : "*".repeat(code.length),
-        })}
-        sx={{ cursor: "pointer" }}
-      />
-    </Tooltip>
-  );
-}
 
 function SharesView({
   onNotify,
@@ -191,7 +172,7 @@ function SharesView({
                         label={expiry ? expiry.label : strings.shareNeverExpires}
                       />
                       {share.extractCode && (
-                        <ShareExtractCodeChip code={share.extractCode} />
+                        <ExtractCodeChip code={share.extractCode} />
                       )}
                     </Stack>
                   </>

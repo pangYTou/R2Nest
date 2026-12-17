@@ -25,6 +25,7 @@ import {
 import type { MenuProps } from "@mui/material";
 import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 
+import ExtractCodeChip from "./ExtractCodeChip";
 import ShareQrButton from "./ShareQrButton";
 import {
   CUSTOM_EXPIRY_DEFAULT,
@@ -351,11 +352,7 @@ function ShareDialog({
                             </Tooltip>
                           )}
                           {share.extractCode && (
-                            <Chip
-                              size="small"
-                              variant="outlined"
-                              label={`${strings.extractCode} ${share.extractCode}`}
-                            />
+                            <ExtractCodeChip code={share.extractCode} />
                           )}
                         </Stack>
                       }

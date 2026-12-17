@@ -294,6 +294,23 @@ describe("ShareDialog", () => {
     await waitFor(() => expect(mockListShares.mock.calls.length).toBeGreaterThan(1));
   });
 
+  test("已有分享的提取码默认显示星号，点击显示/再次点击隐藏", async () => {
+    mockListShares.mockResolvedValue([{ ...share, extractCode: "1234" }]);
+    render(<ShareDialog open file={file} onClose={vi.fn()} onNotify={vi.fn()} />);
+    await screen.findByText(share.url);
+    const hiddenLabel = translate("extractCodeLabel", { code: "****" });
+    const visibleLabel = translate("extractCodeLabel", { code: "1234" });
+    expect(screen.getByText(hiddenLabel)).toBeInTheDocument();
+    expect(screen.queryByText(visibleLabel)).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByText(hiddenLabel));
+    expect(screen.getByText(visibleLabel)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByText(visibleLabel));
+    expect(screen.getByText(hiddenLabel)).toBeInTheDocument();
+    expect(screen.queryByText(visibleLabel)).not.toBeInTheDocument();
+  });
+
   test("列表项展示倒计时/永久徽标", async () => {
     mockListShares.mockResolvedValue([
       share,
