@@ -15,4 +15,4 @@ WEBDAV_PUBLIC_READ = "0"
 binding = "BUCKET"
 # 先在你的 Cloudflare 账号中创建 R2 bucket，再填入它的名称。
 # 这里是作者绑定的bucket名称
-bucket_name = "r2nest-preview"
+bucket_name = "r2nest"
