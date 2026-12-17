@@ -207,6 +207,113 @@ describe("webdav OPTIONS / redirect / auth", () => {
   });
 });
 
+describe("webdav browser navigation login redirect", () => {
+  const BROWSER_NAVIGATION: Record<string, string> = {
+    Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "User-Agent":
+      "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36",
+    "Sec-Fetch-Mode": "navigate",
+    "Sec-Fetch-Dest": "document",
+  };
+
+  test("unauthenticated browser navigation redirects to login with return path", async () => {
+    const bucket = new InMemoryBucket();
+    bucket.seed([{ key: "docs/hello.txt", body: "hello" }]);
+    const response = await call(
+      req("/webdav/docs/hello.txt?rev=1", "GET", BROWSER_NAVIGATION),
+      makeEnv(bucket)
+    );
+    expect(response.status).toBe(302);
+    expect(response.headers.get("WWW-Authenticate")).toBeNull();
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
+    const location = new URL(response.headers.get("Location") ?? "");
+    expect(location.origin).toBe(HOST);
+    expect(location.pathname).toBe("/");
+    expect(location.searchParams.get("next")).toBe(
+      "/webdav/docs/hello.txt?rev=1"
+    );
+  });
+
+  test("legacy browser without fetch metadata still redirects", async () => {
+    const bucket = new InMemoryBucket();
+    const response = await call(
+      req("/webdav/docs/hello.txt", "GET", {
+        Accept: "text/html",
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
+      }),
+      makeEnv(bucket)
+    );
+    expect(response.status).toBe(302);
+    const location = new URL(response.headers.get("Location") ?? "");
+    expect(location.searchParams.get("next")).toBe("/webdav/docs/hello.txt");
+  });
+
+  test("WebDAV clients keep 401 Basic challenge even when Accept prefers HTML", async () => {
+    const bucket = new InMemoryBucket();
+    const response = await call(
+      req("/webdav/a.txt", "GET", {
+        Accept: "text/html",
+        "User-Agent": "rclone/v1.66.0",
+      }),
+      makeEnv(bucket)
+    );
+    expect(response.status).toBe(401);
+    expect(response.headers.get("WWW-Authenticate")).toBe(
+      'Basic realm="WebDAV"'
+    );
+  });
+
+  test("CORS fetches and non-GET methods are not redirected", async () => {
+    const bucket = new InMemoryBucket();
+    bucket.seed([{ key: "docs/hello.txt", body: "hello" }]);
+    const env = makeEnv(bucket);
+
+    const cors = await call(
+      req("/webdav/docs/hello.txt", "GET", {
+        ...BROWSER_NAVIGATION,
+        "Sec-Fetch-Mode": "cors",
+        "Sec-Fetch-Dest": "empty",
+      }),
+      env
+    );
+    expect(cors.status).toBe(401);
+
+    const propfind = await call(
+      req("/webdav/docs/", "PROPFIND", BROWSER_NAVIGATION),
+      env
+    );
+    expect(propfind.status).toBe(401);
+  });
+
+  test("iframe navigations and requests with Authorization stay on 401", async () => {
+    const bucket = new InMemoryBucket();
+    bucket.seed([{ key: "docs/hello.txt", body: "hello" }]);
+    const env = makeEnv(bucket);
+
+    const iframe = await call(
+      req("/webdav/docs/hello.txt", "GET", {
+        ...BROWSER_NAVIGATION,
+        "Sec-Fetch-Dest": "iframe",
+      }),
+      env
+    );
+    expect(iframe.status).toBe(401);
+
+    const withAuthorization = await call(
+      req("/webdav/docs/hello.txt", "GET", {
+        Accept: "text/html",
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
+        Authorization: basicAuthHeader("user", "wrong"),
+      }),
+      env
+    );
+    expect(withAuthorization.status).toBe(401);
+    expect(withAuthorization.headers.get("WWW-Authenticate")).toBe(
+      'Basic realm="WebDAV"'
+    );
+  });
+});
+
 describe("webdav PROPFIND", () => {
   test("root collection with Depth 1 lists immediate children only", async () => {
     const bucket = new InMemoryBucket();

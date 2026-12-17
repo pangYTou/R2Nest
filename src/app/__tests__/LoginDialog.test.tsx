@@ -72,4 +72,16 @@ describe("LoginDialog", () => {
       expect(screen.getByText(translate("networkError"))).toBeInTheDocument()
     );
   });
+
+  test("有回跳地址时提示登录后返回", () => {
+    window.history.replaceState(null, "", "/?next=%2Fwebdav%2Fdocs%2F");
+    try {
+      render(<LoginDialog />);
+      expect(
+        screen.getByText(translate("loginReturnHint"))
+      ).toBeInTheDocument();
+    } finally {
+      window.history.replaceState(null, "", "/");
+    }
+  });
 });

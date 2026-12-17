@@ -1430,6 +1430,29 @@ function isAuthorized(authorizationHeader: string, username: string, password: s
   return timingSafeEqual(header, expected);
 }
 
+/**
+ * 只把浏览器的顶层页面导航送进网页登录流程。WebDAV 客户端（rclone、Finder、
+ * Windows、Obsidian 等）必须继续拿到 401 + Basic 挑战；把它们 302 到 SPA
+ * 会让客户端把登录页 HTML 当成文件内容或直接失败。
+ */
+function isBrowserNavigation(request: Request): boolean {
+  if (request.method !== "GET") return false;
+
+  const mode = request.headers.get("Sec-Fetch-Mode");
+  if (mode !== null) {
+    if (mode.toLowerCase() !== "navigate") return false;
+    const destination = request.headers.get("Sec-Fetch-Dest");
+    return destination === null || destination.toLowerCase() === "document";
+  }
+
+  // 没有 Fetch Metadata 的旧浏览器：用保守特征兜底；带 Authorization 的
+  // 请求更可能是 WebDAV 客户端，交回 401 让客户端自行处理凭据。
+  if (request.headers.has("Authorization")) return false;
+  const accept = request.headers.get("Accept") ?? "";
+  if (!/\btext\/html\b/i.test(accept)) return false;
+  return /^Mozilla\//i.test(request.headers.get("User-Agent") ?? "");
+}
+
 async function dispatchHandler(
   bucket: R2Bucket,
   path: string,
@@ -1519,9 +1542,26 @@ async function handleRequest(context: PagesContext): Promise<Response> {
       !cookieAuthorized &&
       !isAuthorized(authorization, env.WEBDAV_USERNAME, env.WEBDAV_PASSWORD)
     ) {
+      if (isBrowserNavigation(request)) {
+        const loginUrl = new URL("/", requestUrl);
+        loginUrl.searchParams.set(
+          "next",
+          `${requestUrl.pathname}${requestUrl.search}`
+        );
+        return new Response(null, {
+          status: 302,
+          headers: {
+            Location: loginUrl.toString(),
+            "Cache-Control": "no-store",
+          },
+        });
+      }
       return new Response("Unauthorized", {
         status: 401,
-        headers: { "WWW-Authenticate": `Basic realm="WebDAV"` },
+        headers: {
+          "WWW-Authenticate": `Basic realm="WebDAV"`,
+          "Cache-Control": "no-store",
+        },
       });
     }
   }

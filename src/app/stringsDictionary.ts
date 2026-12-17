@@ -235,6 +235,7 @@ const entries: Record<string, DictionaryEntry> = {
   passwordNote: { zh: "密码与网页登录密码相同，此处不显示。" },
   loginTitle: { zh: "登录 R2Nest" },
   loginHint: { zh: "请输入 WebDAV 用户名和密码以访问你的文件。" },
+  loginReturnHint: { zh: "登录后将自动返回刚才访问的 WebDAV 地址。" },
   username: { zh: "用户名" },
   password: { zh: "密码" },
   wrongCredentials: { zh: "用户名或密码错误，请重试" },

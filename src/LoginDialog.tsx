@@ -14,9 +14,14 @@ import {
   Typography,
 } from "@mui/material";
 import { authFetch, useAuth, utf8ToBase64 } from "./app/auth";
+import { readWebDavReturnTarget } from "./app/loginReturn";
 
 function LoginDialog() {
   const { login } = useAuth();
+  const returnTarget = readWebDavReturnTarget(
+    window.location.search,
+    window.location.origin
+  );
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -76,6 +81,11 @@ function LoginDialog() {
             <DialogContentText sx={{ maxWidth: 300 }}>
               {strings.loginHint}
             </DialogContentText>
+            {returnTarget && (
+              <DialogContentText sx={{ maxWidth: 300 }}>
+                {strings.loginReturnHint}
+              </DialogContentText>
+            )}
           </Box>
           <TextField
             autoFocus

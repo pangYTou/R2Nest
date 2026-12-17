@@ -33,6 +33,7 @@ import {
   ViewMode,
 } from "./app/prefs";
 import { useHashRoute } from "./app/route";
+import { readWebDavReturnTarget } from "./app/loginReturn";
 import { MOTION, Z_INDEX, createAppTheme } from "./app/theme";
 import { TransferQueueProvider, useTransferQueue } from "./app/transferQueue";
 import type { TransferTask } from "./app/types";
@@ -108,6 +109,14 @@ function AppContent({
   const { username, status, logout } = useAuth();
   const transferQueue = useTransferQueue();
   const [route, navigate] = useHashRoute();
+  useEffect(() => {
+    if (status !== "authenticated") return;
+    const returnTarget = readWebDavReturnTarget(
+      window.location.search,
+      window.location.origin
+    );
+    if (returnTarget) window.location.replace(returnTarget);
+  }, [status]);
   const [navOpen, setNavOpen] = useState(false);
   const desktopNavigation = useMediaQuery("(min-width:1024px)");
   useEffect(() => {

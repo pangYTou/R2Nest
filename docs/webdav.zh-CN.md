@@ -10,6 +10,8 @@
 
 应用内 WebDAV 面板会显示 URL、用户名，以及是否开启公开读取。**不会**显示密码。
 
+在浏览器中直接打开上述地址时，未登录会先跳到网盘首页登录，登录成功后自动回到原来的 WebDAV 地址；WebDAV 客户端仍使用 Basic 认证，不受影响。
+
 ## 用 rclone 挂载（可选）
 
 1. `rclone config` → New remote → 类型 `webdav` → URL `https://<your-domain.com>/webdav/` → vendor `other` → 用户名/密码 = Pages 里的 `WEBDAV_USERNAME` / `WEBDAV_PASSWORD`。
