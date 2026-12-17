@@ -7,7 +7,7 @@
 #   PORT=8788
 #   WEBDAV_USER=admin
 #   WEBDAV_PASS=...
-#   TESTS="basic copymove props"   # 默认只跑当前全绿的套件；locks/http 见 docs/webdav-clients.zh-CN.md
+#   TESTS="basic copymove props"   # 默认只跑当前全绿的套件；locks/http 见 README.md 的 WebDAV 兼容实测
 set -eu
 
 cd "$(dirname "$0")/.."
