@@ -163,10 +163,10 @@ export const onRequestPost: PagesFunction<SharesEnv> = async (context) => {
 
   const createdAt = new Date().toISOString();
   const name = basename(key);
-  const extractCode = String(body.extractCode || "").trim().slice(0, 32);
-  // /share 端点有失败限流；同时提高码长，避免短码在限流窗口内被猜中。
-  if (extractCode && extractCode.length < 8) {
-    return new Response("提取码需为 8–32 位", { status: 400 });
+  const extractCode = String(body.extractCode || "").trim();
+  // 提取码仅允许 4–8 位数字；/share 端点有失败限流，避免被暴力猜想。
+  if (extractCode && !/^[0-9]{4,8}$/.test(extractCode)) {
+    return new Response("提取码需为 4–8 位数字", { status: 400 });
   }
 
   await env.BUCKET.put(

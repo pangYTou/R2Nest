@@ -145,7 +145,7 @@ describe("shares API (POST/GET/DELETE /api/shares)", () => {
     expect(meta).toMatchObject({ key: "docs/report.txt", isDir: false });
   });
 
-  test("expiresInHours sets expiresAt; extract code echoed when >= 8 chars", async () => {
+  test("expiresInHours sets expiresAt; extract code echoed when 4-8 digits", async () => {
     const bucket = new InMemoryBucket();
     bucket.seed([{ key: "a.txt", body: "A" }]);
     const before = Date.now();
@@ -154,7 +154,7 @@ describe("shares API (POST/GET/DELETE /api/shares)", () => {
         jsonRequest("/api/shares", "POST", {
           key: "a.txt",
           expiresInHours: 24,
-          extractCode: "abcdefgh",
+          extractCode: "1234",
         }),
         sharesEnv(bucket)
       )
@@ -163,20 +163,23 @@ describe("shares API (POST/GET/DELETE /api/shares)", () => {
     const ts = Date.parse(body.expiresAt);
     expect(ts).toBeGreaterThan(before + 23 * 60 * 60 * 1000);
     expect(body.hasExtractCode).toBe(true);
-    expect(body.extractCode).toBe("abcdefgh");
+    expect(body.extractCode).toBe("1234");
   });
 
-  test("extract code shorter than 8 chars is rejected", async () => {
-    const bucket = new InMemoryBucket();
-    bucket.seed([{ key: "a.txt", body: "A" }]);
-    const response = await sharesCreate(
-      makeContext(
-        jsonRequest("/api/shares", "POST", { key: "a.txt", extractCode: "abcdefg" }),
-        sharesEnv(bucket)
-      )
-    );
-    expect(response.status).toBe(400);
-  });
+  test.each(["123", "123456789", "12ab", "abcd", "1234 5678", "１２３４"])(
+    "extract code %s that is not 4-8 digits is rejected",
+    async (extractCode) => {
+      const bucket = new InMemoryBucket();
+      bucket.seed([{ key: "a.txt", body: "A" }]);
+      const response = await sharesCreate(
+        makeContext(
+          jsonRequest("/api/shares", "POST", { key: "a.txt", extractCode }),
+          sharesEnv(bucket)
+        )
+      );
+      expect(response.status).toBe(400);
+    }
+  );
 
   test("missing key / internal key / invalid JSON are 400", async () => {
     const bucket = new InMemoryBucket();

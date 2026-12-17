@@ -131,27 +131,54 @@ describe("ShareDialog", () => {
     await screen.findByText(share.url);
     selectExpiry(strings.apiExpiry1d);
     fireEvent.change(screen.getByLabelText(strings.extractCodeOptional), {
-      target: { value: "abcdefgh" },
+      target: { value: "12345678" },
     });
     fireEvent.click(screen.getByText(strings.createShareLink));
     await waitFor(() =>
       expect(mockCreateShare).toHaveBeenCalledWith("a.txt", {
         expiresInHours: 24,
-        extractCode: "abcdefgh",
+        extractCode: "12345678",
       })
     );
   });
 
-  test("提取码不足 8 位时不创建分享并提示", async () => {
+  test("提取码不足 4 位时不创建分享并提示", async () => {
     const onNotify = vi.fn();
     render(<ShareDialog open file={file} onClose={vi.fn()} onNotify={onNotify} />);
     await screen.findByText(share.url);
     fireEvent.change(screen.getByLabelText(strings.extractCodeOptional), {
-      target: { value: "abcd" },
+      target: { value: "123" },
     });
     fireEvent.click(screen.getByText(strings.createShareLink));
     await waitFor(() =>
-      expect(onNotify).toHaveBeenCalledWith(strings.extractCodeTooShort, "error")
+      expect(onNotify).toHaveBeenCalledWith(strings.extractCodeInvalid, "error")
+    );
+    expect(mockCreateShare).not.toHaveBeenCalled();
+  });
+
+  test("提取码输入允许输入任意内容，创建时提示不允许非数字字符", async () => {
+    const onNotify = vi.fn();
+    render(<ShareDialog open file={file} onClose={vi.fn()} onNotify={onNotify} />);
+    await screen.findByText(share.url);
+    const input = screen.getByLabelText(strings.extractCodeOptional);
+    fireEvent.change(input, { target: { value: "12a34567890" } });
+    expect(input).toHaveValue("12a34567890");
+    fireEvent.click(screen.getByText(strings.createShareLink));
+    await waitFor(() =>
+      expect(onNotify).toHaveBeenCalledWith(strings.extractCodeDigitsOnly, "error")
+    );
+    expect(mockCreateShare).not.toHaveBeenCalled();
+  });
+
+  test("提取码数字长度不在 4–8 位时不创建分享并提示", async () => {
+    const onNotify = vi.fn();
+    render(<ShareDialog open file={file} onClose={vi.fn()} onNotify={onNotify} />);
+    await screen.findByText(share.url);
+    const input = screen.getByLabelText(strings.extractCodeOptional);
+    fireEvent.change(input, { target: { value: "123456789" } });
+    fireEvent.click(screen.getByText(strings.createShareLink));
+    await waitFor(() =>
+      expect(onNotify).toHaveBeenCalledWith(strings.extractCodeInvalid, "error")
     );
     expect(mockCreateShare).not.toHaveBeenCalled();
   });
@@ -230,7 +257,7 @@ describe("ShareDialog", () => {
     selectExpiry(strings.apiExpiryCustom);
     selectUnit(strings.expiryDay, "2");
     fireEvent.change(screen.getByLabelText(strings.extractCodeOptional), {
-      target: { value: "abcd" },
+      target: { value: "1234" },
     });
     expect(screen.getByRole("combobox", { name: strings.expiryDay })).toHaveTextContent("2");
 

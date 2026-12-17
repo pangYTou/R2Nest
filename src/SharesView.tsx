@@ -24,6 +24,26 @@ import { NotifyFn } from "./app/notify";
 import { ShareInfo } from "./app/types";
 import { errorMessage, formatDateTime, formatRelativeDateTime } from "./app/utils";
 
+function ShareExtractCodeChip({ code }: { code: string }) {
+  const [visible, setVisible] = useState(false);
+  return (
+    <Tooltip
+      title={visible ? translate("hideExtractCode") : translate("showExtractCode")}
+      enterDelay={400}
+    >
+      <Chip
+        size="small"
+        variant="outlined"
+        onClick={() => setVisible((value) => !value)}
+        label={translate("extractCodeLabel", {
+          code: visible ? code : "*".repeat(code.length),
+        })}
+        sx={{ cursor: "pointer" }}
+      />
+    </Tooltip>
+  );
+}
+
 function SharesView({
   onNotify,
   onGoFiles,
@@ -171,11 +191,7 @@ function SharesView({
                         label={expiry ? expiry.label : strings.shareNeverExpires}
                       />
                       {share.extractCode && (
-                        <Chip
-                          size="small"
-                          variant="outlined"
-                          label={translate("extractCodeLabel", { code: share.extractCode })}
-                        />
+                        <ShareExtractCodeChip code={share.extractCode} />
                       )}
                     </Stack>
                   </>

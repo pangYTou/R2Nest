@@ -180,8 +180,12 @@ function ShareDialog({
       options.expiresInHours = Number(expiry);
     }
     const code = extractCode.trim();
-    if (code && code.length < 8) {
-      onNotify(translate("extractCodeTooShort"), "error");
+    if (code && /[^0-9]/.test(code)) {
+      onNotify(translate("extractCodeDigitsOnly"), "error");
+      return;
+    }
+    if (code && !/^[0-9]{4,8}$/.test(code)) {
+      onNotify(translate("extractCodeInvalid"), "error");
       return;
     }
     if (code) options.extractCode = code;
@@ -296,8 +300,7 @@ function ShareDialog({
             label={strings.extractCodeOptional}
             placeholder={strings.extractCodeHint}
             value={extractCode}
-            onChange={(event) => setExtractCode(event.target.value.slice(0, 32))}
-            inputProps={{ maxLength: 32 }}
+            onChange={(event) => setExtractCode(event.target.value)}
           />
           <Button
             variant="contained"

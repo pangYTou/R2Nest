@@ -53,6 +53,26 @@ describe("SharesView", () => {
     );
   });
 
+  test("提取码默认隐藏，点击显示，再次点击隐藏", async () => {
+    mockListShares.mockResolvedValue([
+      share,
+      { ...share, token: "tok2", name: "other.txt", extractCode: "1234" },
+    ]);
+    render(<SharesView onNotify={vi.fn()} />);
+    await screen.findByText("notes.txt");
+    const hiddenLabel = translate("extractCodeLabel", { code: "****" });
+    const visibleLabel = translate("extractCodeLabel", { code: "1234" });
+    expect(screen.getByText(hiddenLabel)).toBeInTheDocument();
+    expect(screen.queryByText(visibleLabel)).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByText(hiddenLabel));
+    expect(screen.getByText(visibleLabel)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByText(visibleLabel));
+    expect(screen.getByText(hiddenLabel)).toBeInTheDocument();
+    expect(screen.queryByText(visibleLabel)).not.toBeInTheDocument();
+  });
+
   test("load error notifies", async () => {
     mockListShares.mockRejectedValue(new Error("nope"));
     const onNotify = vi.fn();

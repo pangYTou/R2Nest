@@ -29,6 +29,41 @@ describe("ConfirmDialog", () => {
     expect(onConfirm).toHaveBeenCalled();
   });
 
+  test("关闭退场期间保留最后一次文案，不跳成 0 项", () => {
+    const props = {
+      title: "移入回收站",
+      onClose: vi.fn(),
+      onConfirm: vi.fn(),
+    };
+    const { rerender } = render(
+      <ConfirmDialog open message="将删除 2 项，删除后可到回收站恢复。" {...props} />
+    );
+    expect(
+      screen.getByText("将删除 2 项，删除后可到回收站恢复。")
+    ).toBeInTheDocument();
+
+    rerender(
+      <ConfirmDialog
+        open={false}
+        message="将删除 0 项，删除后可到回收站恢复。"
+        {...props}
+      />
+    );
+    expect(
+      screen.getByText("将删除 2 项，删除后可到回收站恢复。")
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText("将删除 0 项，删除后可到回收站恢复。")
+    ).not.toBeInTheDocument();
+
+    rerender(
+      <ConfirmDialog open message="将删除 3 项，删除后可到回收站恢复。" {...props} />
+    );
+    expect(
+      screen.getByText("将删除 3 项，删除后可到回收站恢复。")
+    ).toBeInTheDocument();
+  });
+
   test("提交中禁用确认/取消并忽略重复点击", async () => {
     let resolveConfirm!: () => void;
     const onConfirm = vi.fn(

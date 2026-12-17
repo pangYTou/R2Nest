@@ -1,5 +1,6 @@
 import React from "react";
 import { Box, Typography } from "@mui/material";
+import { alpha } from "@mui/material/styles";
 import { keyframes } from "@emotion/react";
 import FolderOpenOutlinedIcon from "@mui/icons-material/FolderOpenOutlined";
 import { warmShadow } from "./app/theme";
@@ -25,7 +26,8 @@ const noMotion = {
 export type EmptyVariant = "folder" | "search" | "trash" | "shares";
 
 interface VariantStyle {
-  circleColor: string;
+  circleColor: "primary" | "info" | "error" | "success";
+  circleAlpha: number;
   backCardRotate: number;
   iconCardRotate: number;
   /** 图标卡相对圆底的横向偏移（正数右移） */
@@ -35,28 +37,32 @@ interface VariantStyle {
 
 const VARIANTS: Record<EmptyVariant, VariantStyle> = {
   folder: {
-    circleColor: "rgba(243, 128, 32, 0.10)",
+    circleColor: "primary",
+    circleAlpha: 0.1,
     backCardRotate: -8,
     iconCardRotate: 0,
     iconCardShift: 0,
     dots: "default",
   },
   search: {
-    circleColor: "rgba(61, 107, 153, 0.10)",
+    circleColor: "info",
+    circleAlpha: 0.1,
     backCardRotate: 8,
     iconCardRotate: 8,
     iconCardShift: -6,
     dots: "sparse",
   },
   trash: {
-    circleColor: "rgba(196, 71, 44, 0.08)",
+    circleColor: "error",
+    circleAlpha: 0.08,
     backCardRotate: 10,
     iconCardRotate: -6,
     iconCardShift: 4,
     dots: "sparse",
   },
   shares: {
-    circleColor: "rgba(46, 125, 79, 0.09)",
+    circleColor: "success",
+    circleAlpha: 0.09,
     backCardRotate: -10,
     iconCardRotate: 5,
     iconCardShift: 0,
@@ -104,7 +110,8 @@ function EmptyState({
             width: 88,
             height: 88,
             borderRadius: "50%",
-            backgroundColor: v.circleColor,
+            backgroundColor: (theme) =>
+              alpha(theme.palette[v.circleColor].main, v.circleAlpha),
             animation: `${floatYSoft} 4.5s ease-in-out infinite`,
             ...noMotion,
           }}
@@ -169,7 +176,8 @@ function EmptyState({
               width: dot.size,
               height: dot.size,
               borderRadius: "50%",
-              backgroundColor: `rgba(243, 128, 32, ${dot.alpha})`,
+              backgroundColor: (theme) =>
+                alpha(theme.palette.primary.main, dot.alpha),
               animation: `${floatY} ${dot.dur}s ease-in-out infinite`,
               ...noMotion,
             }}

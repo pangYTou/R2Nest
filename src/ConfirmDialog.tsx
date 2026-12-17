@@ -26,6 +26,13 @@ function ConfirmDialog({
 }) {
   const [submitting, setSubmitting] = useState(false);
   const submittingRef = useRef(false);
+  // 关闭时调用方通常会把数据置空；退场动画期间仍要显示最后一次打开时的文案，
+  // 否则“将删除 N 项”会在面板消失前跳成 0。
+  const contentRef = useRef({ title, message, confirmText });
+  if (open) {
+    contentRef.current = { title, message, confirmText };
+  }
+  const content = open ? { title, message, confirmText } : contentRef.current;
 
   const handleConfirm = async () => {
     // 用 ref 同步上锁：双击时第二次点击发生在重新渲染之前，单靠 state 挡不住。
@@ -51,10 +58,10 @@ function ConfirmDialog({
       fullWidth
       maxWidth="xs"
     >
-      <DialogTitle>{title}</DialogTitle>
+      <DialogTitle>{content.title}</DialogTitle>
       <DialogContent>
         <DialogContentText sx={{ whiteSpace: "pre-line" }}>
-          {message}
+          {content.message}
         </DialogContentText>
       </DialogContent>
       <DialogActions>
@@ -68,7 +75,7 @@ function ConfirmDialog({
           onClick={() => void handleConfirm()}
           disabled={submitting}
         >
-          {confirmText}
+          {content.confirmText}
         </Button>
       </DialogActions>
     </Dialog>

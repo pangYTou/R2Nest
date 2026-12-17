@@ -1,5 +1,5 @@
-// WebDAV 浏览目录页：服务端渲染、零 JS 的单 HTML，视觉对齐主站暖纸感主题
-// （#f4f1ec 底 / #f38020 品牌橙，prefers-color-scheme 亮暗双套）。
+// WebDAV 浏览目录页：服务端渲染、零 JS 的单 HTML，视觉对齐主站云白主题
+// （#f4f6f9 底 / #2563eb 主色，prefers-color-scheme 亮暗双套）。
 // renderListingPage 只做渲染与转义；条目数据与排序由 protocol.ts 提供，便于单测。
 
 export type ListingLang = "zh" | "en";
@@ -51,10 +51,10 @@ function formatSize(bytes: number): string {
   return `${i === 0 ? value : value.toFixed(1)} ${units[i]}`;
 }
 
-// 零 JS 页面用 UTC 日期，与分享落地页的时间口径一致
+// 零 JS 页面不依赖访问者时区，固定按上海时间（UTC+8）取日期，与分享落地页口径一致
 function formatDate(date: Date): string {
-  const iso = date.toISOString();
-  return iso.slice(0, 10);
+  const shanghai = new Date(date.getTime() + 8 * 60 * 60 * 1000);
+  return shanghai.toISOString().slice(0, 10);
 }
 
 function iconKind(entry: ListingEntry): string {
@@ -87,20 +87,20 @@ const ICON_SYMBOLS = `
 const LISTING_CSS = `
 :root {
   color-scheme: light dark;
-  --bg: #f4f1ec; --paper: #ffffff; --ink: #1a1714;
-  --muted: rgba(26, 23, 20, .6); --line: rgba(28, 22, 16, .1);
-  --brand: #f38020; --hover: rgba(243, 128, 32, .09);
-  --c-folder: #f38020; --c-image: #2e7d4f; --c-video: #3d6b99;
-  --c-audio: #7c5cbf; --c-archive: #b57317; --c-file: #6b6259;
-  --shadow: 0 1px 2px rgba(26, 23, 20, .05), 0 6px 24px rgba(26, 23, 20, .07);
+  --bg: #f4f6f9; --paper: #ffffff; --ink: #0f172a;
+  --muted: #64748b; --line: #e2e8f0;
+  --brand: #2563eb; --hover: #f1f5f9;
+  --c-folder: #2563eb; --c-image: #15803d; --c-video: #1d4ed8;
+  --c-audio: #7c3aed; --c-archive: #d97706; --c-file: #64748b;
+  --shadow: 0 1px 2px rgba(15, 23, 42, .05), 0 6px 24px rgba(15, 23, 42, .07);
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #171310; --paper: #211c17; --ink: #f1ece5;
-    --muted: rgba(241, 236, 229, .64); --line: rgba(255, 255, 255, .09);
-    --brand: #f79b45; --hover: rgba(243, 128, 32, .14);
-    --c-folder: #f79b45; --c-image: #6fbf8f; --c-video: #7fa8d9;
-    --c-audio: #a98fe0; --c-archive: #d9a04a; --c-file: #a89e92;
+    --bg: #0b0f14; --paper: #121821; --ink: #e7eef7;
+    --muted: #94a3b8; --line: #1e2a38;
+    --brand: #60a5fa; --hover: rgba(148, 163, 184, .08);
+    --c-folder: #60a5fa; --c-image: #4ade80; --c-video: #93c5fd;
+    --c-audio: #a78bfa; --c-archive: #fbbf24; --c-file: #94a3b8;
     --shadow: 0 8px 28px rgba(0, 0, 0, .4);
   }
 }
@@ -156,7 +156,7 @@ main { width: 100%; max-width: 760px; }
 @media (max-width: 520px) { .row .date { display: none; } }
 `;
 
-// 品牌标直接用站点 favicon（橙云），与主站视觉统一
+// 品牌标直接用站点 favicon（蓝色巢形标），与主站视觉统一
 const BRAND_MARK = `<img src="/favicon.png?v=nest-cradle" alt="" width="22" height="22">`;
 
 function renderCrumbs(path: string, rootLabel: string): string {

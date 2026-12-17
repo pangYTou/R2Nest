@@ -462,7 +462,7 @@ describe("webdav GET / HEAD", () => {
     expect(html).toContain("R2Nest");
     expect(html).toContain('href="/webdav/docs/a.txt"');
     expect(html).toContain('href="/webdav/"');
-    // 暖纸感列表页：面包屑当前段、文件大小与日期列
+    // 列表页：面包屑当前段、文件大小与日期列
     expect(html).toContain('class="cur"');
     expect(html).toContain("1 B");
     expect(html).toMatch(/\d{4}-\d{2}-\d{2}/);
