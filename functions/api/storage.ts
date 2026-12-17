@@ -1,14 +1,24 @@
 import { recountStorage, setStorageLimit, storageStatus } from "../_storage";
-import { jsonResponse, verifyBasicAuth } from "./_api";
+import { jsonResponse } from "./_api";
+import { verifyRequestAuth } from "./_session";
 
 interface StorageEnv {
   BUCKET: R2Bucket;
   WEBDAV_USERNAME: string;
   WEBDAV_PASSWORD: string;
+  SESSION_SECRET?: string;
 }
 
 export const onRequest: PagesFunction<StorageEnv> = async ({ request, env }) => {
-  if (!verifyBasicAuth(request, env.WEBDAV_USERNAME, env.WEBDAV_PASSWORD)) return new Response("Unauthorized", { status: 401 });
+  if (
+    !(await verifyRequestAuth(
+      request,
+      env.WEBDAV_USERNAME,
+      env.WEBDAV_PASSWORD,
+      env.SESSION_SECRET
+    ))
+  )
+    return new Response("Unauthorized", { status: 401 });
   let result;
   if (request.method === "GET") result = await storageStatus(env.BUCKET);
   else if (request.method === "PATCH") {

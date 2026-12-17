@@ -4,13 +4,14 @@ import {
   jsonResponse,
   normalizeDirKey,
   textResponse,
-  verifyBasicAuth,
 } from "./_api";
+import { verifyRequestAuth } from "./_session";
 
 interface CountsEnv {
   BUCKET: R2Bucket;
   WEBDAV_USERNAME: string;
   WEBDAV_PASSWORD: string;
+  SESSION_SECRET?: string;
 }
 
 const MAX_COUNT_PATHS = 100;
@@ -70,7 +71,14 @@ async function countDirectChildren(
 export const onRequestPost: PagesFunction<CountsEnv> = async (context) => {
   context = storageContext(context);
   const { request, env } = context;
-  if (!verifyBasicAuth(request, env.WEBDAV_USERNAME, env.WEBDAV_PASSWORD)) {
+  if (
+    !(await verifyRequestAuth(
+      request,
+      env.WEBDAV_USERNAME,
+      env.WEBDAV_PASSWORD,
+      env.SESSION_SECRET
+    ))
+  ) {
     return textResponse("Unauthorized", 401);
   }
 

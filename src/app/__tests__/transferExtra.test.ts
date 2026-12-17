@@ -22,7 +22,6 @@ vi.mock("p-limit", () => ({
 
 vi.mock("../auth", () => ({
   authFetch: vi.fn(),
-  basicAuthHeader: vi.fn(),
 }));
 
 const mockAuthFetch = asAuthFetchMock(authFetch);

@@ -11,7 +11,6 @@ import { asAuthFetchMock } from "../testUtils";
 
 vi.mock("../auth", () => ({
   authFetch: vi.fn(),
-  basicAuthHeader: vi.fn(() => "Basic abc"),
 }));
 
 const mockAuthFetch = asAuthFetchMock(authFetch);

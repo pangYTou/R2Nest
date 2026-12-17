@@ -1,6 +1,6 @@
 // 懒生成缩略图（#149）的「退出登录即清理」：独立成小模块，不依赖 p-limit，
 // 应用启动时（App 挂载）就能挂上，不用等第一次加载缩略图（#184）。
-import { getCredentials, subscribeAuth } from "./auth";
+import { getAuthStatus, subscribeAuth } from "./auth";
 
 // 历史缓存名：保留旧值，重命名后仍可复用已有缩略图缓存。
 export const THUMBNAIL_CACHE_NAME = "davflare-thumbnails-v1";
@@ -47,9 +47,10 @@ export function installThumbnailCacheCleanup(): void {
   if (installed) return;
   installed = true;
   subscribeAuth(() => {
-    if (!getCredentials()) void clearThumbnailCache();
+    if (getAuthStatus() === "anonymous") void clearThumbnailCache();
   });
-  if (!getCredentials()) void clearThumbnailCache();
+  // 初始仍在检查会话时不要清缓存；确认未登录后再清。
+  if (getAuthStatus() === "anonymous") void clearThumbnailCache();
 }
 
 /** 仅测试用：重置安装状态 */

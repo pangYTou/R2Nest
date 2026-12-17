@@ -11,7 +11,7 @@ import {
   selectDirectoryFiles,
   SIZE_LIMIT,
 } from "../transfer";
-import { authFetch, basicAuthHeader } from "../auth";
+import { authFetch } from "../auth";
 
 import {
   asAuthFetchMock,
@@ -26,11 +26,9 @@ vi.mock("p-limit", () => ({
 
 vi.mock("../auth", () => ({
   authFetch: vi.fn(),
-  basicAuthHeader: vi.fn(() => "Basic abc"),
 }));
 
 const mockAuthFetch = asAuthFetchMock(authFetch);
-const mockBasic = basicAuthHeader as unknown as Mock;
 
 // 空 href 跳过 / 纯 collection 目录 / 带缩略图的图片（等价于原手写 XML）
 const PROPFIND_LEFTOVERS: PropfindEntry[] = [
@@ -46,7 +44,8 @@ const PROPFIND_LEFTOVERS: PropfindEntry[] = [
 
 beforeEach(() => {
   mockAuthFetch.mockReset();
-  mockBasic.mockReturnValue("Basic abc");  if (!(URL as any).createObjectURL) {
+
+  if (!(URL as any).createObjectURL) {
     (URL as any).createObjectURL = vi.fn(() => "blob:x");
   }
   if (!(URL as any).revokeObjectURL) {

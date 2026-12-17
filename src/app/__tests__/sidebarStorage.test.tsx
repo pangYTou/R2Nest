@@ -5,8 +5,8 @@ import SidebarStorage from "../../SidebarStorage";
 import StorageCard from "../../StorageCard";
 import {
   authFetch,
-  clearCredentials,
-  setCredentials,
+  clearSession,
+  setSessionUsername,
 } from "../auth";
 import { notifyStorageUsageChanged } from "../storageEvents";
 import { strings } from "../strings";
@@ -37,7 +37,7 @@ function storageResponse(usedBytes: number) {
 }
 
 beforeEach(() => {
-  clearCredentials();
+  clearSession();
   mockQueueTasks = [];
   mockAuthFetch.mockReset();
 });
@@ -101,13 +101,13 @@ describe("SidebarStorage", () => {
     await waitFor(() => expect(screen.getByText(/1\.00 GB/)).toBeInTheDocument());
 
     act(() => {
-      setCredentials({ username: "alice", password: "secret" });
+      setSessionUsername("alice");
     });
     await waitFor(() => expect(mockAuthFetch).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(screen.getByText(/2\.00 GB/)).toBeInTheDocument());
 
     act(() => {
-      clearCredentials();
+      clearSession();
     });
   });
 

@@ -28,8 +28,6 @@ vi.mock("p-limit", () => ({
 
 vi.mock("../auth", () => ({
   authFetch: vi.fn(),
-  basicAuthHeader: vi.fn(),
-  getCredentials: vi.fn(() => null),
   getApiBase: vi.fn(() => "http://localhost"),
 }));
 

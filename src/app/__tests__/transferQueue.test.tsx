@@ -2,7 +2,7 @@ import { vi, type Mock } from "vitest";
 import { act, renderHook } from "@testing-library/react";
 
 import { processTransferTask } from "../transfer";
-import { clearCredentials, setCredentials } from "../auth";
+import { clearSession, setSessionUsername } from "../auth";
 import {
   TransferQueueProvider,
   useTransferQueue,
@@ -346,7 +346,7 @@ describe("transferQueue 状态机", () => {
   });
 
   test("退出登录会中止在途任务并清空队列", async () => {
-    setCredentials({ username: "alice", password: "p" });
+    setSessionUsername("alice");
     try {
       const { result } = renderHook(useQueue, {
         wrapper: TransferQueueProvider,
@@ -364,7 +364,7 @@ describe("transferQueue 状态机", () => {
       ).toBe(true);
 
       act(() => {
-        clearCredentials();
+        clearSession();
       });
       await flushMicrotasks();
 
@@ -375,7 +375,7 @@ describe("transferQueue 状态机", () => {
       expect(signals).toHaveLength(2);
       expect(signals.every((signal) => signal?.aborted)).toBe(true);
     } finally {
-      clearCredentials();
+      clearSession();
     }
   });
 

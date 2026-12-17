@@ -1,6 +1,7 @@
 import { storageContext } from "../_storage";
 // WebDAV 方法实现与请求分发；工具层在 davUtil/davXml/davLock，类型在 davTypes。
 import { utf8ToBase64 } from "../api/_api";
+import { verifySessionCookie } from "../api/_session";
 import { applyStoredContentHardening, withUtf8Charset } from "../_contentType";
 import {
   moveSharesForPath,
@@ -1508,7 +1509,16 @@ async function handleRequest(context: PagesContext): Promise<Response> {
       return new Response("WebDAV protocol is not enabled", { status: 403 });
     }
     const authorization = request.headers.get("Authorization") ?? "";
-    if (!isAuthorized(authorization, env.WEBDAV_USERNAME, env.WEBDAV_PASSWORD)) {
+    const cookieAuthorized = await verifySessionCookie(
+      request,
+      env.WEBDAV_USERNAME,
+      env.WEBDAV_PASSWORD,
+      env.SESSION_SECRET
+    );
+    if (
+      !cookieAuthorized &&
+      !isAuthorized(authorization, env.WEBDAV_USERNAME, env.WEBDAV_PASSWORD)
+    ) {
       return new Response("Unauthorized", {
         status: 401,
         headers: { "WWW-Authenticate": `Basic realm="WebDAV"` },

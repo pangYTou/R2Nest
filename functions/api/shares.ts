@@ -4,13 +4,14 @@ import {
   isCollectionObject,
   isInternalKey,
   textResponse,
-  verifyBasicAuth,
 } from "./_api";
+import { verifyRequestAuth } from "./_session";
 
 interface SharesEnv {
   BUCKET: R2Bucket;
   WEBDAV_USERNAME: string;
   WEBDAV_PASSWORD: string;
+  SESSION_SECRET?: string;
 }
 
 const SHARES_PREFIX = "_$flaredrive$/shares/";
@@ -71,19 +72,36 @@ async function readShares(
 export const onRequestGet: PagesFunction<SharesEnv> = async (context) => {
   context = storageContext(context);
   const { request, env } = context;
-  if (!verifyBasicAuth(request, env.WEBDAV_USERNAME, env.WEBDAV_PASSWORD)) {
+  if (
+    !(await verifyRequestAuth(
+      request,
+      env.WEBDAV_USERNAME,
+      env.WEBDAV_PASSWORD,
+      env.SESSION_SECRET
+    ))
+  ) {
     return textResponse("Unauthorized", 401);
   }
   await purgeExpiredShares(env.BUCKET);
   return new Response(JSON.stringify(await readShares(env.BUCKET, request)), {
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+      "Cache-Control": "no-store",
+    },
   });
 };
 
 export const onRequestPost: PagesFunction<SharesEnv> = async (context) => {
   context = storageContext(context);
   const { request, env } = context;
-  if (!verifyBasicAuth(request, env.WEBDAV_USERNAME, env.WEBDAV_PASSWORD)) {
+  if (
+    !(await verifyRequestAuth(
+      request,
+      env.WEBDAV_USERNAME,
+      env.WEBDAV_PASSWORD,
+      env.SESSION_SECRET
+    ))
+  ) {
     return textResponse("Unauthorized", 401);
   }
   // 创建分享时也顺手清理旧记录，避免长期无人打开分享页时一直堆积。
@@ -194,14 +212,26 @@ export const onRequestPost: PagesFunction<SharesEnv> = async (context) => {
       hasExtractCode: Boolean(extractCode),
       isDir,
     }),
-    { headers: { "Content-Type": "application/json" } }
+    {
+      headers: {
+        "Content-Type": "application/json",
+        "Cache-Control": "no-store",
+      },
+    }
   );
 };
 
 export const onRequestDelete: PagesFunction<SharesEnv> = async (context) => {
   context = storageContext(context);
   const { request, env } = context;
-  if (!verifyBasicAuth(request, env.WEBDAV_USERNAME, env.WEBDAV_PASSWORD)) {
+  if (
+    !(await verifyRequestAuth(
+      request,
+      env.WEBDAV_USERNAME,
+      env.WEBDAV_PASSWORD,
+      env.SESSION_SECRET
+    ))
+  ) {
     return textResponse("Unauthorized", 401);
   }
 

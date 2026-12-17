@@ -32,9 +32,10 @@ R2Nest 以 **Cloudflare Pages** 方式部署（静态界面在 `build/`，后端
 
 1. 将 R2 bucket 绑定到 `BUCKET`
 2. 设置 `WEBDAV_USERNAME` 和 `WEBDAV_PASSWORD`
-3. 可选：`WEBDAV_PUBLIC_READ=1` 开启公开读取；`TRASH_RETENTION_DAYS`（默认 `30`，`-1` 关闭清理）
-4. 重新部署，使绑定和环境变量生效
-5. 可选：给网盘界面绑定自定义域名
+3. 强烈建议设置 `SESSION_SECRET`（至少 32 个随机字符，可用 `openssl rand -base64 32` 生成）；未设置时会回退为由 `WEBDAV_PASSWORD` 派生
+4. 可选：`SESSION_TTL_SECONDS` 设置网页会话有效期（默认 `604800`，即 7 天）；`WEBDAV_PUBLIC_READ=1` 开启公开读取；`TRASH_RETENTION_DAYS`（默认 `30`，`-1` 关闭清理）
+5. 重新部署，使绑定和环境变量生效
+6. 可选：给网盘界面绑定自定义域名
 
 ## Wrangler CLI（Pages）
 
@@ -54,7 +55,13 @@ npm run build
 npx wrangler pages dev build
 ```
 
-本地开发时可以把 `WEBDAV_USERNAME` / `WEBDAV_PASSWORD` 写进仓库根目录的 `.dev.vars`，再运行 `npm run dev`。
+本地开发时可以把 `WEBDAV_USERNAME` / `WEBDAV_PASSWORD`（以及可选的 `SESSION_SECRET`）写进仓库根目录的 `.dev.vars`，再运行 `npm run dev`。
+
+## 网页登录与会话
+
+- 登录成功后，服务端下发签名的 `HttpOnly` + `SameSite=Strict` 会话 cookie；页面脚本读不到它，用户名和密码也不会写入 `localStorage`
+- 会话默认有效 7 天，可用 `SESSION_TTL_SECONDS` 调整；退出登录会删除 cookie。修改 `WEBDAV_PASSWORD` 或 `SESSION_SECRET` 会让所有旧会话失效
+- WebDAV 客户端仍然使用 `WEBDAV_USERNAME` / `WEBDAV_PASSWORD` 的 Basic 认证，行为不变
 
 ## 设置与 WebDAV 开关
 

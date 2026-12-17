@@ -9,7 +9,6 @@ import { TransferTask } from "../types";
 
 vi.mock("../auth", () => ({
   authFetch: vi.fn(),
-  basicAuthHeader: vi.fn(),
 }));
 
 vi.mock("../transfer", () => ({

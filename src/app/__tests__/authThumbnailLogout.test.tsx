@@ -4,8 +4,8 @@ import { act, render, screen, waitFor } from "@testing-library/react";
 import AuthThumbnail from "../../AuthThumbnail";
 import {
   authFetch,
-  clearCredentials,
-  setCredentials,
+  clearSession,
+  setSessionUsername,
 } from "../auth";
 import { installThumbnailCacheCleanup } from "../thumbnailCache";
 
@@ -19,12 +19,12 @@ const mockAuthFetch = authFetch as unknown as ReturnType<typeof vi.fn>;
 beforeEach(() => {
   mockAuthFetch.mockReset();
   localStorage.clear();
-  clearCredentials();
-  setCredentials({ username: "alice", password: "p" });
+  clearSession();
+  setSessionUsername("alice");
 });
 
 afterEach(() => {
-  clearCredentials();
+  clearSession();
   localStorage.clear();
 });
 
@@ -63,12 +63,12 @@ describe("AuthThumbnail 预生成缩略图缓存", () => {
       await waitFor(() => expect(screen.getByAltText("a.png")).toBeInTheDocument());
       expect(createObjectURL).toHaveBeenCalledTimes(1);
 
-      act(() => clearCredentials());
+      act(() => clearSession());
       await waitFor(() => expect(revokeObjectURL).toHaveBeenCalledWith("blob:pregen-1"));
       first.unmount();
 
       // 重新登录后再打开同一个缩略图：缓存已清空，必须重新请求。
-      setCredentials({ username: "alice", password: "p" });
+      setSessionUsername("alice");
       render(<AuthThumbnail digest="ok" name="a.png" contentType="image/png" size={48} />);
       await waitFor(() => expect(mockAuthFetch).toHaveBeenCalledTimes(2));
       await waitFor(() => expect(createObjectURL).toHaveBeenCalledTimes(2));

@@ -1,5 +1,6 @@
 import { storageContext } from "../_storage";
-import { jsonResponse, textResponse, verifyBasicAuth } from "./_api";
+import { jsonResponse, textResponse } from "./_api";
+import { verifyRequestAuth } from "./_session";
 import {
   loadFeatureFlags,
   normalizeFeatureFlags,
@@ -11,16 +12,18 @@ interface ConfigEnv {
   BUCKET: R2Bucket;
   WEBDAV_USERNAME: string;
   WEBDAV_PASSWORD: string;
+  SESSION_SECRET?: string;
   WEBDAV_PUBLIC_READ?: string;
 }
 
-/** PATCH /api/config is Basic session only. */
-export function authorizeConfigWrite(
+/** PATCH /api/config accepts the web session cookie or Basic auth. */
+export async function authorizeConfigWrite(
   request: Request,
   username: string,
-  password: string
-): boolean {
-  return verifyBasicAuth(request, username, password);
+  password: string,
+  sessionSecret?: string
+): Promise<boolean> {
+  return verifyRequestAuth(request, username, password, sessionSecret);
 }
 
 function configBody(
@@ -37,7 +40,14 @@ function configBody(
 export const onRequestGet: PagesFunction<ConfigEnv> = async (context) => {
   context = storageContext(context);
   const { request, env } = context;
-  if (!verifyBasicAuth(request, env.WEBDAV_USERNAME, env.WEBDAV_PASSWORD)) {
+  if (
+    !(await verifyRequestAuth(
+      request,
+      env.WEBDAV_USERNAME,
+      env.WEBDAV_PASSWORD,
+      env.SESSION_SECRET
+    ))
+  ) {
     return textResponse("Unauthorized", 401);
   }
 
@@ -48,7 +58,14 @@ export const onRequestGet: PagesFunction<ConfigEnv> = async (context) => {
 export const onRequestPatch: PagesFunction<ConfigEnv> = async (context) => {
   context = storageContext(context);
   const { request, env } = context;
-  if (!authorizeConfigWrite(request, env.WEBDAV_USERNAME, env.WEBDAV_PASSWORD)) {
+  if (
+    !(await authorizeConfigWrite(
+      request,
+      env.WEBDAV_USERNAME,
+      env.WEBDAV_PASSWORD,
+      env.SESSION_SECRET
+    ))
+  ) {
     return textResponse("Unauthorized", 401);
   }
 

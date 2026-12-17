@@ -29,7 +29,8 @@ function LoginDialog() {
     setError(null);
 
     try {
-      const response = await authFetch("/api/config", {
+      const response = await authFetch("/api/session", {
+        method: "POST",
         headers: {
           Authorization: `Basic ${utf8ToBase64(`${username}:${password}`)}`,
         },
@@ -37,7 +38,7 @@ function LoginDialog() {
       if (!response.ok) {
         setError(translate("wrongCredentials"));
       } else {
-        login({ username, password });
+        login(username);
       }
     } catch {
       setError(translate("networkError"));

@@ -14,6 +14,7 @@
 - 回收站：恢复、彻底删除、保留天数可配置
 - 设置：外观（跟随系统 / 浅色 / 深色）、存储空间上限、WebDAV 开关
 - WebDAV Class 1/2，路径 `/webdav/`
+- 网页登录：服务端校验后下发 HttpOnly 会话 cookie；密码不会写入 `localStorage`
 - 移动端适配：底部常用操作栏、触摸友好的布局
 - 中文界面
 
@@ -26,6 +27,8 @@
 3. 将 R2 bucket 绑定到 `BUCKET`。
 4. 设置 `WEBDAV_USERNAME` 和 `WEBDAV_PASSWORD`。
 5. 可选环境变量：
+   - `SESSION_SECRET`：推荐设置的会话签名密钥（至少 32 个随机字符）；未设置时会回退为由 `WEBDAV_PASSWORD` 派生
+   - `SESSION_TTL_SECONDS`：网页登录会话有效期，默认 `604800`（7 天），范围 `300`–`2592000`
    - `WEBDAV_PUBLIC_READ=1`：允许公开读取 WebDAV
    - `TRASH_RETENTION_DAYS`：回收站保留天数，默认 `30`，`-1` 关闭自动清理
 6. 重新部署，使绑定和环境变量生效。
@@ -50,6 +53,8 @@ WEBDAV_PASSWORD=your-password
 ```
 
 `npm run dev` 等价于 `npx wrangler pages dev build`，因此每次修改源码后需要先重新构建。只想调试前端界面时可以用 `npm start`（Vite，不包含 Functions）。
+
+建议在 `.dev.vars` 里同时设置随机的 `SESSION_SECRET`（可用 `openssl rand -base64 32` 生成）；未设置时仍可登录，但会话签名密钥会由 `WEBDAV_PASSWORD` 派生。WebDAV 客户端继续使用 `WEBDAV_USERNAME` / `WEBDAV_PASSWORD` 的 Basic 认证。
 
 测试：
 

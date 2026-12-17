@@ -1,17 +1,26 @@
 import { storageContext } from "../_storage";
-import { textResponse, verifyBasicAuth } from "./_api";
+import { textResponse } from "./_api";
+import { verifyRequestAuth } from "./_session";
 
 interface SearchEnv {
   BUCKET: R2Bucket;
   WEBDAV_USERNAME: string;
   WEBDAV_PASSWORD: string;
+  SESSION_SECRET?: string;
 }
 
 export const onRequestGet: PagesFunction<SearchEnv> = async (context) => {
   context = storageContext(context);
   const { request, env } = context;
 
-  if (!verifyBasicAuth(request, env.WEBDAV_USERNAME, env.WEBDAV_PASSWORD)) {
+  if (
+    !(await verifyRequestAuth(
+      request,
+      env.WEBDAV_USERNAME,
+      env.WEBDAV_PASSWORD,
+      env.SESSION_SECRET
+    ))
+  ) {
     return textResponse("Unauthorized", 401);
   }
 

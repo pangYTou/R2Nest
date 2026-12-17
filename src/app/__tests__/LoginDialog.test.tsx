@@ -18,7 +18,8 @@ vi.mock("../auth", () => ({
   },
 }));
 
-beforeEach(() => {  mockLogin.mockReset();
+beforeEach(() => {
+  mockLogin.mockReset();
   mockAuthFetch.mockReset();
 });
 
@@ -29,7 +30,7 @@ describe("LoginDialog", () => {
     expect(mockAuthFetch).not.toHaveBeenCalled();
   });
 
-  test("登录成功写入凭据", async () => {
+  test("登录成功只记录用户名，不保存凭据", async () => {
     mockAuthFetch.mockResolvedValue({ ok: true, status: 200 } as unknown as Response);
     render(<LoginDialog />);
 
@@ -37,8 +38,12 @@ describe("LoginDialog", () => {
     fireEvent.change(screen.getByLabelText(strings.password), { target: { value: "pass" } });
     fireEvent.click(screen.getByText(strings.login));
 
-    await waitFor(() => expect(mockLogin).toHaveBeenCalledWith({ username: "user", password: "pass" }));
-    expect(mockAuthFetch).toHaveBeenCalled();
+    await waitFor(() => expect(mockLogin).toHaveBeenCalledWith("user"));
+    expect(mockAuthFetch).toHaveBeenCalledWith(
+      "/api/session",
+      expect.objectContaining({ method: "POST" })
+    );
+    expect(localStorage.length).toBe(0);
   });
 
   test("凭据错误显示提示", async () => {

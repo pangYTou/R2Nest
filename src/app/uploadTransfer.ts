@@ -2,7 +2,7 @@
 // 从 transfer.ts 拆出（processTransferTask 依赖全部这些环节）。
 import pLimit from "p-limit";
 
-import { authFetch, basicAuthHeader } from "./auth";
+import { authFetch } from "./auth";
 import { TransferTask, UploadPart } from "./types";
 import { encodeKey, makeUploadDirectory } from "./utils";
 import { translate } from "./strings";
@@ -342,9 +342,11 @@ function xhrFetch(
       requestInit.method ?? "GET",
       url instanceof Request ? url.url : url
     );
+    // 会话保存在 HttpOnly cookie 中：让 XHR 带上它，而不是在前端拼 Authorization。
+    xhr.withCredentials = true;
     const headers = new Headers(requestInit.headers);
-    const authorization = basicAuthHeader();
-    if (authorization) headers.set("Authorization", authorization);
+    // 与 authFetch 保持一致：WebDAV 开关关闭时，网页文件管理器仍可通过该标识访问。
+    headers.set("X-Davflare-UI", "1");
     headers.forEach((value, key) => xhr.setRequestHeader(key, value));
 
     const abort = () => {

@@ -7,7 +7,7 @@ import {
   within,
 } from "@testing-library/react";
 import App from "../../App";
-import { clearCredentials, setApiBase, setCredentials } from "../auth";
+import { clearSession, setApiBase, setSessionUsername } from "../auth";
 import { strings } from "../strings";
 
 vi.mock("../features", async () => ({
@@ -30,11 +30,11 @@ vi.mock("../../LoginDialog", () => ({ default: () => null }));
 beforeEach(() => {
   localStorage.clear();
   setApiBase("");
-  setCredentials({ username: "alice", password: "demo" });
+  setSessionUsername("alice");
   window.location.hash = "";
 });
 afterEach(() => {
-  clearCredentials();
+  clearSession();
 });
 test("drawer navigates and clears search", async () => {
   render(<App />);

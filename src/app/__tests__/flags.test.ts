@@ -53,27 +53,35 @@ describe("PATCH /api/config auth", () => {
   const pass = "secret";
   const basic = `Basic ${btoa(`${user}:${pass}`)}`;
 
-  test("valid Basic session is allowed", () => {
+  test("valid Basic session is allowed", async () => {
     expect(
-      authorizeConfigWrite(requestWith({ Authorization: basic }), user, pass)
+      await authorizeConfigWrite(
+        requestWith({ Authorization: basic }),
+        user,
+        pass
+      )
     ).toBe(true);
   });
 
-  test("Bearer and X-Api-Key are not accepted", () => {
+  test("Bearer and X-Api-Key are not accepted", async () => {
     expect(
-      authorizeConfigWrite(
+      await authorizeConfigWrite(
         requestWith({ Authorization: "Bearer fd_abc" }),
         user,
         pass
       )
     ).toBe(false);
     expect(
-      authorizeConfigWrite(requestWith({ "X-Api-Key": "fd_abc" }), user, pass)
+      await authorizeConfigWrite(
+        requestWith({ "X-Api-Key": "fd_abc" }),
+        user,
+        pass
+      )
     ).toBe(false);
   });
 
-  test("missing credentials is unauthorized", () => {
-    expect(authorizeConfigWrite(requestWith({}), user, pass)).toBe(false);
+  test("missing credentials is unauthorized", async () => {
+    expect(await authorizeConfigWrite(requestWith({}), user, pass)).toBe(false);
   });
 });
 

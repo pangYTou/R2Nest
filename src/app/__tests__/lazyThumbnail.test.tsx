@@ -17,7 +17,7 @@ import {
   loadLazyThumbnail,
   renderSquareThumbnail,
 } from "../lazyThumbnail";
-import { clearCredentials, setCredentials } from "../auth";
+import { clearSession, setSessionUsername } from "../auth";
 import { FileItem } from "../types";
 
 const png: FileItem = {
@@ -171,12 +171,13 @@ describe("default deps", () => {
   test("fetchOriginal reads /webdav/<encoded key> with auth; non-OK → null", async () => {
     const fetchMock = vi.fn(async () => new Response("IMG", { status: 200 }));
     vi.stubGlobal("fetch", fetchMock);
-    setCredentials({ username: "u", password: "p" });
+    setSessionUsername("u");
     const blob = await defaultLazyThumbnailDeps.fetchOriginal("vault/附件/截图 1.png");
     expect(blob).not.toBeNull();
     const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe(`/webdav/vault/${encodeURIComponent("附件")}/${encodeURIComponent("截图 1.png")}`);
-    expect(new Headers(init.headers).get("Authorization")).toMatch(/^Basic /);
+    expect(new Headers(init.headers).get("Authorization")).toBeNull();
+    expect(init.credentials).toBe("same-origin");
     fetchMock.mockResolvedValueOnce(new Response("nope", { status: 404 }));
     expect(await defaultLazyThumbnailDeps.fetchOriginal("gone.png")).toBeNull();
   });
@@ -267,9 +268,9 @@ describe("default deps", () => {
     const del = vi.fn(async () => true);
     vi.stubGlobal("caches", { open: vi.fn(async () => Promise.reject(new Error("x"))), delete: del });
     vi.stubGlobal("fetch", vi.fn(async () => new Response("no", { status: 500 })));
-    setCredentials({ username: "u", password: "p" });
+    setSessionUsername("u");
     expect(await loadLazyThumbnail({ key: "z.png", size: 1, uploaded: "t" })).toBeNull();
-    clearCredentials();
+    clearSession();
     await Promise.resolve();
     expect(del).toHaveBeenCalledWith("davflare-thumbnails-v1");
   });

@@ -6,7 +6,7 @@ import { vi } from "vitest";
 import { act, render } from "@testing-library/react";
 
 import App from "../../App";
-import { clearCredentials, setCredentials } from "../auth";
+import { clearSession, setSessionUsername } from "../auth";
 
 vi.mock("../transferQueue", () => ({
   TransferQueueProvider: ({ children }: { children: JSX.Element }) => children,
@@ -23,14 +23,14 @@ afterEach(() => {
 });
 
 test("mounting App hooks the cleanup (no thumbnail involved)", async () => {
-  setCredentials({ username: "bgb", password: "p" });
+  setSessionUsername("bgb");
   const stores = new Map<string, unknown>([["davflare-thumbnails-v1", {}]]);
   const del = vi.fn(async (name: string) => stores.delete(name));
   vi.stubGlobal("caches", { delete: del });
 
   const view = render(<App />);
   expect(del).not.toHaveBeenCalled(); // 已登录：启动时不清
-  act(() => clearCredentials()); // 退出登录
+  act(() => clearSession()); // 退出登录
   await vi.waitFor(() => expect(stores.has("davflare-thumbnails-v1")).toBe(false));
   expect(del).toHaveBeenCalledWith("davflare-thumbnails-v1");
   view.unmount();

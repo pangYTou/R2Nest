@@ -19,7 +19,7 @@ function stubCacheStorage() {
   return { stores, del };
 }
 
-/** 模拟 F5：模块全部重新加载（新的 auth 状态从 localStorage 读出） */
+/** 模拟 F5：模块全部重新加载（新会话由 /api/session 恢复） */
 async function freshModules() {
   vi.resetModules();
   const auth = await import("../auth");
@@ -34,43 +34,44 @@ afterEach(() => {
 
 describe("logout clears the thumbnail cache without any thumbnail loaded (#184)", () => {
   test("F5 → never open an image folder → logout: persisted entries are gone", async () => {
-    localStorage.setItem("flaredrive.auth", JSON.stringify({ username: "bgb", password: "p" }));
     const { stores, del } = stubCacheStorage();
     const { auth, cache } = await freshModules();
+    auth.setSessionUsername("bgb"); // 服务端会话恢复成功
 
     cache.installThumbnailCacheCleanup(); // App 启动时
     await Promise.resolve();
     expect(del).not.toHaveBeenCalled(); // 已登录：启动时不清
     expect(stores.has("davflare-thumbnails-v1")).toBe(true);
 
-    auth.clearCredentials(); // 头像菜单 → 退出登录
+    auth.clearSession(); // 头像菜单 → 退出登录
     await vi.waitFor(() => expect(stores.has("davflare-thumbnails-v1")).toBe(false));
     expect(del).toHaveBeenCalledWith("davflare-thumbnails-v1");
   });
 
   test("starting up signed out with a leftover cache clears it", async () => {
     const { stores } = stubCacheStorage();
-    const { cache } = await freshModules();
+    const { auth, cache } = await freshModules();
     cache.installThumbnailCacheCleanup();
+    expect(stores.size).toBe(1); // 会话检查中，不提前清
+    auth.clearSession(); // 会话检查确认未登录
     await vi.waitFor(() => expect(stores.size).toBe(0));
   });
 
   test("install is idempotent: one clear per logout", async () => {
-    localStorage.setItem("flaredrive.auth", JSON.stringify({ username: "bgb", password: "p" }));
     const { del } = stubCacheStorage();
     const { auth, cache } = await freshModules();
+    auth.setSessionUsername("bgb");
     cache.installThumbnailCacheCleanup();
     cache.installThumbnailCacheCleanup();
-    auth.setCredentials({ username: "bgb", password: "p" }); // 登录不清
     expect(del).not.toHaveBeenCalled();
-    auth.clearCredentials();
+    auth.clearSession();
     await vi.waitFor(() => expect(del).toHaveBeenCalledTimes(1));
   });
 
   test("logout also clears the default loader's memory and revokes its object URLs", async () => {
-    localStorage.setItem("flaredrive.auth", JSON.stringify({ username: "bgb", password: "p" }));
     stubCacheStorage();
     const { auth } = await freshModules();
+    auth.setSessionUsername("bgb");
     const lazy = await import("../lazyThumbnail");
     const memoryClear = vi.fn();
     const cache = await import("../thumbnailCache");
@@ -79,7 +80,7 @@ describe("logout clears the thumbnail cache without any thumbnail loaded (#184)"
       throw new Error("one failing clearer does not stop the rest");
     });
     cache.installThumbnailCacheCleanup();
-    auth.clearCredentials();
+    auth.clearSession();
     await vi.waitFor(() => expect(memoryClear).toHaveBeenCalledTimes(1));
     unregister();
     expect(typeof lazy.clearLazyThumbnails).toBe("function");

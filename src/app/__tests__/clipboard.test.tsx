@@ -1,7 +1,7 @@
 import React from "react";
 import { act, renderHook } from "@testing-library/react";
 
-import { clearCredentials, setCredentials } from "../auth";
+import { clearSession, setSessionUsername } from "../auth";
 import { ClipboardProvider, useClipboard } from "../clipboard";
 
 function wrapper({ children }: { children: React.ReactNode }) {
@@ -25,16 +25,16 @@ describe("clipboard / ClipboardProvider", () => {
   });
 
   test("退出登录清空剪贴板", () => {
-    setCredentials({ username: "alice", password: "p" });
+    setSessionUsername("alice");
     try {
       const { result } = renderHook(() => useClipboard(), { wrapper });
       act(() => result.current.copy(["a.txt"]));
       expect(result.current.clipboard).not.toBeNull();
 
-      act(() => clearCredentials());
+      act(() => clearSession());
       expect(result.current.clipboard).toBeNull();
     } finally {
-      clearCredentials();
+      clearSession();
     }
   });
 });

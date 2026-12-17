@@ -7,13 +7,14 @@ import {
   isInternalKey,
   normalizeDirKey,
   textResponse,
-  verifyBasicAuth,
 } from "./_api";
+import { verifyRequestAuth } from "./_session";
 
 interface ArchiveEnv {
   BUCKET: R2Bucket;
   WEBDAV_USERNAME: string;
   WEBDAV_PASSWORD: string;
+  SESSION_SECRET?: string;
 }
 
 function basename(key: string) {
@@ -25,8 +26,18 @@ function attachmentDisposition(filename: string) {
   return contentDisposition(filename, "attachment", "archive.zip");
 }
 
-function authorizeArchive(request: Request, env: ArchiveEnv): Response | null {
-  if (!verifyBasicAuth(request, env.WEBDAV_USERNAME, env.WEBDAV_PASSWORD)) {
+async function authorizeArchive(
+  request: Request,
+  env: ArchiveEnv
+): Promise<Response | null> {
+  if (
+    !(await verifyRequestAuth(
+      request,
+      env.WEBDAV_USERNAME,
+      env.WEBDAV_PASSWORD,
+      env.SESSION_SECRET
+    ))
+  ) {
     return textResponse("Unauthorized", 401);
   }
   return null;

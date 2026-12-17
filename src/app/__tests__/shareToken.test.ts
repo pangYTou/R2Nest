@@ -393,7 +393,7 @@ describe("share landing page (GET default)", () => {
     const html = await response.text();
     expect(html).toContain("<h1>report.txt</h1>");
     expect(html).toContain("11 B");
-    expect(html).toContain("2026-01-01 00:00 UTC");
+    expect(html).toContain("2026-01-01 08:00 UTC+8");
     expect(html).toContain(`href="/share/tok1?download=1"`);
     // text/plain：等宽预览 + 一键复制（不再用 iframe）
     expect(html).toContain('id="paste-body"');

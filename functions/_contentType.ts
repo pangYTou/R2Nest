@@ -26,8 +26,9 @@ export function isInlineSafeMedia(contentType: string): boolean {
 }
 
 /**
- * 直接返回存储内容（WebDAV GET）时的同源防护：网盘源下 localStorage 存着登录凭据，
- * 存储的 Content-Type 来自上传方（文件收集链接的匿名上传、第三方 WebDAV 客户端）。
+ * 直接返回存储内容（WebDAV GET）时的同源防护：网盘源下持有登录会话 cookie，
+ * 同源页面也拥有已登录 API 权限；存储的 Content-Type 来自上传方（文件收集链接的匿名上传、
+ * 第三方 WebDAV 客户端）。
  * - nosniff：浏览器不嗅探改判类型；
  * - 非媒体类型加 CSP sandbox：即使是 text/html、image/svg+xml，直接打开时也在
  *   opaque origin 里渲染、禁脚本，读不到网盘凭据（与 /share 的处理一致）。

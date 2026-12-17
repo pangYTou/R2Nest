@@ -4,13 +4,14 @@ import {
   ensureFolderMarkers,
   isInternalKey,
   textResponse,
-  verifyBasicAuth,
 } from "./_api";
+import { verifyRequestAuth } from "./_session";
 
 interface TrashEnv {
   BUCKET: R2Bucket;
   WEBDAV_USERNAME: string;
   WEBDAV_PASSWORD: string;
+  SESSION_SECRET?: string;
   /** 回收站保留天数，默认 30；设为 -1 关闭自动清理；0 表示全部视为过期 */
   TRASH_RETENTION_DAYS?: string;
 }
@@ -117,20 +118,39 @@ async function listTrashItems(bucket: R2Bucket) {
 export const onRequestGet: PagesFunction<TrashEnv> = async (context) => {
   context = storageContext(context);
   const { request, env } = context;
-  if (!verifyBasicAuth(request, env.WEBDAV_USERNAME, env.WEBDAV_PASSWORD)) {
+  if (
+    !(await verifyRequestAuth(
+      request,
+      env.WEBDAV_USERNAME,
+      env.WEBDAV_PASSWORD,
+      env.SESSION_SECRET
+    ))
+  ) {
     return textResponse("Unauthorized", 401);
   }
   await purgeExpiredTrash(env.BUCKET, retentionDaysFrom(env));
   return new Response(
     JSON.stringify(await listTrashItems(env.BUCKET)),
-    { headers: { "Content-Type": "application/json" } }
+    {
+      headers: {
+        "Content-Type": "application/json",
+        "Cache-Control": "no-store",
+      },
+    }
   );
 };
 
 export const onRequestPost: PagesFunction<TrashEnv> = async (context) => {
   context = storageContext(context);
   const { request, env } = context;
-  if (!verifyBasicAuth(request, env.WEBDAV_USERNAME, env.WEBDAV_PASSWORD)) {
+  if (
+    !(await verifyRequestAuth(
+      request,
+      env.WEBDAV_USERNAME,
+      env.WEBDAV_PASSWORD,
+      env.SESSION_SECRET
+    ))
+  ) {
     return textResponse("Unauthorized", 401);
   }
 
@@ -144,7 +164,14 @@ export const onRequestPost: PagesFunction<TrashEnv> = async (context) => {
 export const onRequestDelete: PagesFunction<TrashEnv> = async (context) => {
   context = storageContext(context);
   const { request, env } = context;
-  if (!verifyBasicAuth(request, env.WEBDAV_USERNAME, env.WEBDAV_PASSWORD)) {
+  if (
+    !(await verifyRequestAuth(
+      request,
+      env.WEBDAV_USERNAME,
+      env.WEBDAV_PASSWORD,
+      env.SESSION_SECRET
+    ))
+  ) {
     return textResponse("Unauthorized", 401);
   }
 
@@ -280,7 +307,10 @@ async function handleSoftDelete(request: Request, env: TrashEnv) {
   const results = await softDeleteKeys(env.BUCKET, keys);
 
   return new Response(JSON.stringify({ results }), {
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+      "Cache-Control": "no-store",
+    },
   });
 }
 
@@ -363,6 +393,9 @@ async function handleRestore(request: Request, env: TrashEnv) {
   }
 
   return new Response(JSON.stringify(results), {
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+      "Cache-Control": "no-store",
+    },
   });
 }

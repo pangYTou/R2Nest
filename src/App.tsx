@@ -105,7 +105,7 @@ function AppContent({
   themeMode: ThemeModePreference;
   onThemeModeChange: (mode: ThemeModePreference) => void;
 }) {
-  const { username, logout } = useAuth();
+  const { username, status, logout } = useAuth();
   const transferQueue = useTransferQueue();
   const [route, navigate] = useHashRoute();
   const [navOpen, setNavOpen] = useState(false);
@@ -318,7 +318,7 @@ function AppContent({
           />
         </Box>
       </Box>
-      {username === null && <LoginDialog />}
+      {status !== "checking" && username === null && <LoginDialog />}
       <Snackbar
         key={currentSnack?.key}
         autoHideDuration={

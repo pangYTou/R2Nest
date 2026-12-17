@@ -187,7 +187,7 @@ function isTextLikeType(type: string) {
 
 /**
  * blob: URL 与网盘同源，新标签页里打开 text/html、image/svg+xml 等会带着网盘凭据
- * （localStorage）执行脚本；文件收集链接让匿名方也能往网盘里放文件。
+ * （同源会话 cookie）执行脚本；文件收集链接让匿名方也能往网盘里放文件。
  * 只有位图/音视频/PDF 原样打开，文本类一律按 text/plain 显示源码，其它类型直接下载。
  */
 export function openableBlob(blob: Blob): Blob | null {

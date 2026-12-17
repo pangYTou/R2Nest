@@ -14,7 +14,7 @@ import {
   selectDirectoryFiles,
   SIZE_LIMIT,
 } from "../transfer";
-import { authFetch, basicAuthHeader } from "../auth";
+import { authFetch } from "../auth";
 
 import { asAuthFetchMock, jsonResponse } from "../testUtils";
 import type { UploadPart } from "../types";
@@ -26,17 +26,15 @@ vi.mock("p-limit", () => ({
 
 vi.mock("../auth", () => ({
   authFetch: vi.fn(),
-  getCredentials: vi.fn(() => null),
   getApiBase: vi.fn(() => "http://localhost"),
-  basicAuthHeader: vi.fn(() => "Basic abc"),
 }));
 
 const mockAuthFetch = asAuthFetchMock(authFetch);
-const mockBasic = basicAuthHeader as unknown as Mock;
 
 beforeEach(() => {
   mockAuthFetch.mockReset();
-  mockBasic.mockReturnValue("Basic abc");  if (!(URL as any).createObjectURL) {
+
+  if (!(URL as any).createObjectURL) {
     (URL as any).createObjectURL = vi.fn(() => "blob:x");
   }
   if (!(URL as any).revokeObjectURL) {

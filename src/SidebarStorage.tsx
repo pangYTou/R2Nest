@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Box, Typography } from "@mui/material";
-import { authFetch, getCredentials, subscribeAuth } from "./app/auth";
+import { authFetch, getAuthStatus, subscribeAuth } from "./app/auth";
 import { translate, strings } from "./app/strings";
 import { subscribeStorageUsageChanged } from "./app/storageEvents";
 import { useTransferQueue } from "./app/transferQueue";
@@ -40,11 +40,11 @@ export default function SidebarStorage() {
   useEffect(() => {
     mountedRef.current = true;
     void load();
-    // 无凭据时首次挂载会得到 401；登录/重新登录后（setCredentials 发出事件）
-    // 必须再拉一次，否则侧栏容量在首次会话里一直是空的。clearCredentials 不触发
-    // 重拉，避免 401 -> clearCredentials -> 再次请求 的循环。
+    // 无会话时首次挂载会得到 401；登录/重新登录后（auth 状态变为 authenticated）
+    // 必须再拉一次，否则侧栏容量在首次会话里一直是空的。退出登录不触发重拉，
+    // 避免 401 -> clearSession -> 再次请求的循环。
     const unsubscribeAuth = subscribeAuth(() => {
-      if (getCredentials()) {
+      if (getAuthStatus() === "authenticated") {
         void load();
       } else {
         // 作废注销前在途的请求，避免旧用量晚到后重新显示。
