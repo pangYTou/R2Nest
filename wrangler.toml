@@ -1,9 +1,8 @@
 # 本文件是 Cloudflare Pages 项目的配置来源。
-# 首次部署前，必须把下面的占位符替换为你自己的值。
+# 首次部署前，可以把name和bucket_name修改自己的
 
-# Pages 项目名。请改成你自己的唯一名称；
-# 在 Cloudflare Pages 创建项目时使用完全相同的名字。
-name = "replace-with-your-pages-project-name"
+# Pages 项目名。在 Cloudflare Pages 创建项目时使用完全相同的名字。
+name = "r2nest"
 pages_build_output_dir = "build"
 compatibility_date = "2024-06-20"
 
@@ -14,6 +13,6 @@ WEBDAV_PUBLIC_READ = "0"
 
 [[r2_buckets]]
 binding = "BUCKET"
-# 必改：先在你的 Cloudflare 账号中创建 R2 bucket，再填入它的名称。
-# 这是示例占位符，不是可用的 bucket；不要使用原仓库作者的 bucket。
-bucket_name = "replace-with-your-r2-bucket"
+# 先在你的 Cloudflare 账号中创建 R2 bucket，再填入它的名称。
+# 这里是作者绑定的bucket名称
+bucket_name = "r2nest"

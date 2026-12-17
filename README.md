@@ -56,8 +56,8 @@ R2 的免费额度大致包括每月 10 GB 存储、100 万次 A 类操作（上
 
 | 配置项 | 改成什么 | 说明 |
 | --- | --- | --- |
-| `name` | 你自己的 Pages 项目名，例如 `yourname-r2nest` | 当前文件里的 `replace-with-your-pages-project-name` 只是占位符，必须换成你自己的唯一名称，并与 Cloudflare Pages 中填写的项目名完全一致。 |
-| `bucket_name` | 第 1 步创建的 R2 bucket 名称 | 当前文件里的 `replace-with-your-r2-bucket` 只是占位符，必须替换成真实名称。 |
+| `name` | 你自己的 Pages 项目名，例如 `yourname-r2nest` | 当前文件里的 `r2nest` 只是作者的项目名称，可以修改为自己的项目名称，并与 Cloudflare Pages 中填写的项目名完全一致。 |
+| `bucket_name` | 第 1 步创建的 R2 bucket 名称 | 当前文件里的 `r2nest` 只是作者的bucket名称，可以修改为自己的bucket名称。 |
 | `WEBDAV_PUBLIC_READ` | 通常保持 `"0"` | `"0"` 表示 WebDAV 需要登录；`"1"` 表示允许任何知道地址的人只读访问 WebDAV。默认保持 `"0"` 即可。 |
 
 其他字段保持默认：
