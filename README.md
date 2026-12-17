@@ -35,8 +35,6 @@ R2Nest 是一个**面向个人的轻量云盘**：文件保存在你自己的 Cl
 
 ## 快速开始：部署到 Cloudflare Pages
 
-R2Nest 是一个 **Cloudflare Pages** 项目，不是 Workers 项目。部署时请在 Pages 中连接 Git，不要使用 Workers 的部署按钮，也不要执行 `wrangler deploy`。
-
 ### 开始前
 
 准备两样东西：
@@ -54,9 +52,7 @@ R2 的免费额度大致包括每月 10 GB 存储、100 万次 A 类操作（上
 
 ### 第 2 步：Fork 仓库并修改 `wrangler.toml`
 
-先把本仓库 **Fork** 到你自己的 GitHub 账号；如果你已经是仓库所有者，可以直接使用自己的仓库。Fork 后，在 GitHub 网页里直接打开 `wrangler.toml`，点击右上角的铅笔图标即可编辑，改完在页面底部点击 **Commit changes** 提交。
-
-然后打开你仓库里的 [`wrangler.toml`](./wrangler.toml)，修改下面这些配置：
+先把本仓库 **Fork** 到你自己的 GitHub 账号；Fork 后，在 GitHub 网页里直接打开你仓库里的 [`wrangler.toml`](./wrangler.toml)，修改下面这些配置：
 
 | 配置项 | 改成什么 | 说明 |
 | --- | --- | --- |
